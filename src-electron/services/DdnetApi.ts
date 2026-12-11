@@ -87,22 +87,45 @@ export class DdnetApiService {
     const offset = Math.max(0, query.offset ?? 0)
     const limit = query.limit ?? DEFAULT_SERVER_LIMIT
 
-    // 覆盖范围判定：只有「无过滤 + 从 0 开始 + 返回量足够」时才是完整视图。
-    // 任何一项不满足，消费者都不得据此判定玩家离线（见 E1-BASELINE：master 只覆盖 441/1432 台）。
+    // ── 覆盖范围：两件不同的事，必须分开算 ──────────────────────────────
+    //
+    // 1) 分页完整性（paginatedComplete）：只回答「我有没有把整个列表取回来」。
+    //    由 limit/offset/过滤条件推导，与 info.clients 有没有返回**毫无关系**。
+    //
+    // 2) 数据源真实覆盖（reportedKeys）：回答「哪些服务器的玩家列表这一帧是可信的」。
+    //    只有 info.clients 是数组（哪怕空数组）的服务器才算被 master 报告过。
+    //
+    // 旧实现把这两件事混成一条「sorted.length <= limit」，而 Presence 传的是
+    // limit: 100_000 —— 1433 台永远小于它，于是 complete 恒为 true，
+    // 「这一帧没看见某个玩家」被直接判成「玩家离线」。那不是覆盖度判定，是常量。
     const hasFilter = Boolean(
       query.search || query.location || query.community || query.gameType || query.map || query.onlineOnly
     )
-    const isComplete = !hasFilter && offset === 0 && sorted.length <= limit
+    const paginatedComplete = !hasFilter && offset === 0 && sorted.length <= limit
+    // 注意：这个 filter 在当前官方数据源上**过滤不掉任何一台**。
+    // 2026-12-11 实测：真实 master1.ddnet.org 的 servers.json 里 1433 台服务器
+    // 的 info.clients 全部存在（290 台非空、1143 台空数组，没有一台缺字段），
+    // 空数组同样算「已报告」，于是 reportedCount === 服务器总数。
+    // 它保留下来是判别能力储备（未来缺字段的数据源 / 镜像 / 0.7 服务器），
+    // 不要以为它能筛掉「不可信」的服务器 —— 目前它一台都筛不掉。
+    const reportedKeys = sorted
+      .filter((server) => server.clientsReported)
+      .map((server) => toServerKeyOf(server.address))
+    const reportedCount = reportedKeys.length
+    // 一帧里连一台服务器的 clients 都没拿到时，这份数据不能支撑任何离线判定。
+    const complete = paginatedComplete && reportedCount > 0
+    const page = sorted.slice(offset, offset + limit)
 
     return {
-      servers: sorted.slice(offset, offset + limit),
+      servers: page,
       total: sorted.length,
       updatedAt: result.updatedAt,
       source: result.source === 'mirror' ? 'mirror' : result.source === 'cache' ? 'cache' : 'official',
-      complete: isComplete,
-      coveredKeys: isComplete
-        ? undefined
-        : sorted.slice(offset, offset + limit).map((server) => toServerKeyOf(server.address))
+      complete,
+      // coveredKeys 保持旧语义：分页不完整时的覆盖键，勿与 reportedKeys 混用。
+      coveredKeys: paginatedComplete ? undefined : page.map((server) => toServerKeyOf(server.address)),
+      reportedKeys,
+      reportedCount
     }
   }
 
@@ -304,7 +327,15 @@ export function mapServer(raw: unknown): ServerInfo {
   const record = isRecord(raw) ? raw : {}
   const info = isRecord(record.info) ? record.info : {}
   const map = isRecord(info.map) ? info.map : {}
-  const clients = Array.isArray(info.clients) ? info.clients.map(mapServerClient) : []
+  // 「clients 字段缺失」与「clients 是空数组」必须区分开：
+  //   缺失 → 数据源没给出该服玩家列表，无法证明为空（clientsReported = false）；
+  //   空数组 → 数据源报告了，且确实没人（clientsReported = true）。
+  // 旧写法把两者都变成空数组，覆盖度信息在映射层就丢了。
+  // 实测注记（2026-12-11）：当前 master 的 1433 台服务器全部带 clients 字段，
+  // 所以线上该字段恒为 true；这层判别是为缺字段的数据源预留的。
+  const rawClients = info.clients
+  const clientsReported = Array.isArray(rawClients)
+  const clients: ServerClient[] = clientsReported ? rawClients.map(mapServerClient) : []
   const addresses = Array.isArray(record.addresses)
     ? record.addresses.map((address) => stripTwProtocol(String(address)))
     : []
@@ -324,7 +355,8 @@ export function mapServer(raw: unknown): ServerInfo {
     passworded: Boolean(info.passworded),
     requiresLogin: Boolean(info.requires_login),
     playerCount: clients.filter((client) => client.isPlayer).length,
-    clients
+    clients,
+    clientsReported
   }
 }
 

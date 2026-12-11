@@ -38,6 +38,11 @@ function isFiniteNumber(value: unknown): value is number {
   return typeof value === 'number' && Number.isFinite(value)
 }
 
+/** 非负有限数：计数类字段（如 reportedCount）用它，负数说明缓存已被写坏。 */
+function isNonNegativeNumber(value: unknown): value is number {
+  return isFiniteNumber(value) && value >= 0
+}
+
 function isBoolean(value: unknown): value is boolean {
   return typeof value === 'boolean'
 }
@@ -174,7 +179,12 @@ export function isServerQueryResult(value: unknown): value is ServerQueryResult 
     isOneOf(value.source, DATA_SOURCES) &&
     // complete 决定「缺失的玩家能不能判定为离线」。缓存里缺这个字段说明是
     // 旧结构，直接丢弃比猜测更安全（缓存可重建）。
-    isBoolean(value.complete)
+    isBoolean(value.complete) &&
+    // reportedKeys / reportedCount 是判定「哪些服务器的玩家列表这一帧可信」的
+    // 唯一依据，契约里是必填。旧缓存没有它们时守卫必须返回 false（丢弃缓存，
+    // 缓存可重建），而不是放行一个结构不完整的对象让下游去猜。
+    isArrayOf(value.reportedKeys, isString) &&
+    isNonNegativeNumber(value.reportedCount)
   )
 }
 
@@ -220,17 +230,25 @@ export function isPresenceSnapshot(value: unknown): value is PresenceSnapshot {
     (value.selfServer === null || isServerInfo(value.selfServer)) &&
     isString(value.updatedAt) &&
     isOneOf(value.source, DATA_SOURCES) &&
-    // complete 是较新加入的字段：旧缓存没有它时按 true 处理（契约要求缓存读取方兜底），
-    // 因此这里允许 undefined，由 normalizePresenceSnapshot 补齐。
-    (value.complete === undefined || isBoolean(value.complete))
+    // complete 必须是 boolean，缺省即判不合格（丢弃缓存）。
+    //
+    // 这里**不能**沿用「缺省按 true 兜底」的旧口径：complete = true 的含义是
+    // 「本帧覆盖全部已知服务器，没看到就可以判离线」。而旧缓存里的那些
+    // offline 恰恰是在 complete 语义还是恒真时写下的，把它们当成可信，
+    // 等于让本轮修掉的假离线从缓存里复活。缓存可重建，丢弃比猜测安全。
+    isBoolean(value.complete)
   )
 }
 
 /**
- * 把旧缓存里缺少 `complete` 的快照补齐为 `true`。
+ * 把缺少 `complete` 的快照补齐为 `true`。
  *
- * 契约（shared/contracts.ts PresenceSnapshot.complete）要求缓存读取方兜底；
- * 缺失即视为全量快照，与加入该字段之前的行为一致。
+ * ⚠️ 注意：**不再用于读取旧缓存**。`isPresenceSnapshot` 现在要求 `complete`
+ * 必须是 boolean，缺字段的旧缓存会被直接丢弃，根本走不到这里。
+ *
+ * 保留它只是为了「读取旧缓存之外」的兼容场景——例如上游某个非缓存来源
+ * （旧版主进程、外部导入的 JSON、测试夹具）传来一个没有该字段的对象。
+ * 契约（shared/contracts.ts PresenceSnapshot.complete）仍然要求消费方兜底。
  */
 export function normalizePresenceSnapshot(snapshot: PresenceSnapshot): PresenceSnapshot {
   if (typeof snapshot.complete === 'boolean') {

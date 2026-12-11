@@ -27,6 +27,7 @@ const messages = {
     nav: {
       overview: '总览',
       dashboard: '首页',
+      overviewPage: '概览',
       watchlist: '关注列表',
       online: '与我同服',
       data: '数据',
@@ -86,12 +87,13 @@ const messages = {
     },
     time: {
       justNow: '刚刚',
+      minutesDuration: '{n} 分钟',
       minutesAgo: '{n} 分钟前',
       hoursAgo: '{n} 小时前',
       daysAgo: '{n} 天前'
     },
     dashboard: {
-      title: '首页',
+      title: '概览',
       identity: '身份概览',
       watchedOnline: '关注在线',
       latestFinishes: '最新完成',
@@ -114,6 +116,7 @@ const messages = {
       independent: '独立管理',
       config: '跟随配置',
       name: '玩家名',
+      player: '玩家',
       clan: '战队',
       category: '分组',
       note: '备注',
@@ -135,7 +138,12 @@ const messages = {
       defaultStarGroup: '星标好友',
       serverGroup: '服务器组',
       offlineGroup: '离线——{n}',
-      unknownGroup: '状态未知——{n}'
+      unknownGroup: '状态未知——{n}',
+      status: '状态',
+      map: '地图',
+      server: '服务器',
+      duration: '在线时长',
+      onlineSummary: '在线 {online} / 共 {total}'
     },
     source: {
       auto: '自动',
@@ -302,7 +310,9 @@ const messages = {
       server: '服务器',
       map: '地图',
       time: '时间',
-      message: '内容'
+      message: '内容',
+      emptyHint: '还没有好友动态。好友上下线、换服、完图时会自动记录在这里。',
+      goWatchlist: '前往关注列表'
     },
     settings: {
       title: '设置',
@@ -447,7 +457,17 @@ const messages = {
       rank: '排名',
       time: '用时',
       unranked: '未上榜',
-      teeAvatarAlt: 'Tee 形象'
+      teeAvatarAlt: 'Tee 形象',
+      currentStatus: '当前状态',
+      playingOn: '正在游戏',
+      currentServer: '服务器',
+      currentMap: '地图',
+      currentSince: '在线时长',
+      notObserved: '未观测到',
+      offlineConfirmed: '已离线',
+      statusUnknownHint: 'DDNet 没有推送接口，服务器列表可能是几十秒前的快照，未观测到不等于离线',
+      joinNow: '加入服务器',
+      lastSeen: '最后在线'
     },
     context: {
       identity: '当前身份',

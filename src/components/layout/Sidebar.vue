@@ -110,8 +110,13 @@ const groups = computed(() => [
   {
     label: t('nav.overview'),
     items: [
-      { route: '/dashboard', label: t('nav.dashboard'), icon: LayoutDashboard, testId: 'nav-dashboard' },
       { route: '/history', label: t('nav.history'), icon: Clock3, testId: 'nav-history' },
+      {
+        route: '/dashboard',
+        label: t('nav.overviewPage'),
+        icon: LayoutDashboard,
+        testId: 'nav-dashboard'
+      },
       {
         route: '/watchlist',
         label: t('nav.watchlist'),

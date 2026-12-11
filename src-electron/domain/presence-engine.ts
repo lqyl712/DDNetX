@@ -298,9 +298,22 @@ function applyMissing(
   }
 
   const covered = isCovered(item.serverKey, meta.coveredKeys)
+  // 覆盖集合一旦给出，它就是「这一帧看过哪些服务器」的唯一事实来源。
+  // complete 只回答「列表取全了没有」，回答不了「这些服务器看没看过」；
+  // 因此 complete=true 但 coveredKeys 明确不含该 server 时，同样只能 unknown。
+  //
+  // 实测注记（2026-12-11）：当前 master 的 servers.json 里 1433 台全都带
+  // info.clients（290 台非空、1143 台空数组，无一缺字段），空数组是「明确没人」，
+  // 所以线上覆盖集合等于全集、本闸门不触发。它防的是分页/过滤/镜像等
+  // 「只回了一部分服务器」的场景 —— 那时把「没看过」当「不在」就会假离线。
+  const hasCoveredKeys = meta.coveredKeys !== undefined && meta.coveredKeys.size > 0
+  /** 该 server 明确在 coveredKeys 里 —— 正面证据：这一帧确实看过它的玩家列表。 */
+  const observed = covered
+  /** 覆盖集合已给出、且明确不含该 server —— 负面证据：这一帧根本没看它。 */
+  const definitelyUncovered = hasCoveredKeys && !observed
 
-  // 表第 1 行：分片快照且上次所在 server 未被覆盖 → unknown（绝不判离线）
-  if (!meta.complete && !covered) {
+  // 表第 1 行：上次所在 server 未被覆盖（或分片快照且覆盖范围未知）→ unknown（绝不判离线）
+  if (definitelyUncovered || (!meta.complete && !observed)) {
     if (item.phase === 'unknown') {
       return named
     }
@@ -319,9 +332,14 @@ function applyMissing(
   // 表第 2、3 行：complete=true，或分片快照但上次 server 确实被覆盖 → 计数
   const missCount = item.missCount + 1
 
-  // unknown 收敛：只有全量快照才能把「未知」升级为「确认离线」，
+  // unknown 收敛：拿到「可信的覆盖」就能把「未知」升级为「确认离线」，
   // 且必须曾经真的在线过（lastSeenVersion > 0），否则会给从未见过的玩家补发离线。
-  if (item.phase === 'unknown' && meta.complete && item.lastSeenVersion > 0) {
+  //
+  // 这里用 `meta.complete || observed` 而不是只看 complete：
+  // complete=false 只表示「分页/过滤导致这一帧没取全」，**不**表示这些服务器没被看过。
+  // 当 coveredKeys 明确包含该 server 时，那台服的 clients 这一帧确实被看到了，
+  // 玩家不在里面 → offline 是有正面证据的结论；丢掉它等于系统性少报离线。
+  if (item.phase === 'unknown' && (meta.complete || observed) && !definitelyUncovered && item.lastSeenVersion > 0) {
     transitions.push({
       identityId: item.identityId,
       name: named.name,
@@ -340,8 +358,10 @@ function applyMissing(
     if (item.phase === 'unknown' && item.lastSeenVersion === 0) {
       return { ...named, missCount }
     }
-    // 不变式 1：offline 只能由 complete=true 产出
-    if (meta.complete) {
+    // 不变式 1（修正版）：offline 需要「可信的覆盖」——分页完整**或**该 server 被明确观测到，
+    // 且不得被覆盖集合明确排除。旧版把它硬绑在 complete 上，等于丢弃 coveredKeys 提供的
+    // 正面证据，在分片快照下系统性少报离线（与 legacy 行为不一致）。
+    if ((meta.complete || observed) && !definitelyUncovered) {
       transitions.push({
         identityId: item.identityId,
         name: named.name,
@@ -353,7 +373,7 @@ function applyMissing(
       })
       return { ...named, phase: 'offline', missCount, lastChangedVersion: version }
     }
-    // 分片快照达阈值：计数照走，但只收敛到 unknown
+    // 既没有分页完整性、该 server 也没被观测到：计数照走，但只收敛到 unknown
     if (item.phase === 'unknown') {
       return { ...named, missCount }
     }

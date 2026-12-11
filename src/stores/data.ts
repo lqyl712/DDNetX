@@ -18,8 +18,7 @@ import {
   isLatestFinishList,
   isPlayerDetail,
   isPresenceSnapshot,
-  isServerQueryResult,
-  normalizePresenceSnapshot
+  isServerQueryResult
 } from '@/utils/cache-guards'
 
 /** 单批请求上限，后端 IPC 最多接受 50 个名字，这里留出余量。 */
@@ -55,9 +54,9 @@ export const useDataStore = defineStore('data', () => {
   const serverError = ref('')
   const selectedServer = ref<ServerInfo | null>(null)
 
-  const presence = ref<PresenceSnapshot | null>(
-    cachedPresence ? normalizePresenceSnapshot(cachedPresence) : null
-  )
+  // isPresenceSnapshot 现在要求 complete 必须是 boolean，缺字段的旧缓存会被
+  // 直接丢弃，所以这里拿到的 cachedPresence 一定已经是完整形状，无需再 normalize。
+  const presence = ref<PresenceSnapshot | null>(cachedPresence)
   const presenceStatus = ref<LoadStatus>(cachedPresence ? 'offline' : 'idle')
   const presenceError = ref('')
 
@@ -437,6 +436,30 @@ export const useDataStore = defineStore('data', () => {
     app.addLog('info', i18n.global.t('log.joinedServer', { name: server.name }))
   }
 
+  /**
+   * 按地址直接加入服务器。
+   *
+   * 与 `joinServer` 的区别：详情页只拿得到一个 `PresenceMatch.serverAddress`，
+   * 没有完整的 `ServerInfo`（该服可能根本不在当前服务器列表里）。
+   */
+  async function joinServerAddress(
+    address: string,
+    preferred?: 'ddnet' | 'steam' | 'auto'
+  ): Promise<void> {
+    const api = getDdnetxApi()
+    if (!api) {
+      throw new Error(i18n.global.t('state.bridgeRequired'))
+    }
+    const resolvedPreferred = preferred ?? app.settings?.joinPreferred ?? 'auto'
+    await unwrapResult(
+      api.app.joinServer({
+        addresses: [address],
+        preferred: resolvedPreferred
+      })
+    )
+    app.addLog('info', i18n.global.t('log.joinedServer', { name: address }))
+  }
+
   function getSyncProgress(task: SyncProgress['task']): SyncProgress | null {
     return app.syncState[task]
   }
@@ -473,6 +496,7 @@ export const useDataStore = defineStore('data', () => {
     loadServerPings,
     resetServerPings,
     joinServer,
+    joinServerAddress,
     getSyncProgress
   }
 })

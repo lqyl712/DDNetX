@@ -47,12 +47,20 @@
 
     <section class="panel min-h-0 flex-1 overflow-hidden">
       <PageState
-        :loading="history.eventsStatus === 'loading' && history.events.length === 0"
+        :loading="loadingFirstPaint"
         :error="history.eventsError"
         :empty="displayEvents.length === 0"
         :has-data="history.events.length > 0"
         :retry="loadEvents"
       >
+        <template #empty>
+          <Clock3 :size="22" />
+          <span class="max-w-sm text-[12px] leading-5">{{ t('history.emptyHint') }}</span>
+          <button type="button" class="toolbar-button" @click="router.push('/watchlist')">
+            <Star :size="13" />
+            {{ t('history.goWatchlist') }}
+          </button>
+        </template>
         <div class="h-full overflow-auto">
           <table class="data-table" :style="{ minWidth: `${minWidth}px` }">
             <colgroup>
@@ -141,18 +149,31 @@
 
 <script setup lang="ts">
 import type { HistoryEvent, HistoryQuery } from '@shared/contracts'
-import { computed, onMounted, reactive, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { FileJson, FileSpreadsheet, Trash2 } from 'lucide-vue-next'
+import { useRouter } from 'vue-router'
+import { Clock3, FileJson, FileSpreadsheet, Star, Trash2 } from 'lucide-vue-next'
 import AppConfirm from '@/components/common/AppConfirm.vue'
 import PageState from '@/components/common/PageState.vue'
 import { useColumnResize } from '@/composables/useColumnResize'
+import { useDataStore } from '@/stores/data'
 import { useHistoryStore } from '@/stores/history'
 import { formatDateTime, formatShortDateTime } from '@/utils/format'
 import { toHistoryFromIso, toHistoryToIso } from '@/utils/history-date'
 
+/**
+ * 好友动态是首页，必须是「活的」。
+ *
+ * DDNet 没有推送接口，但主进程会持续把 presence 变化写进 presence_events；
+ * presence 快照的 updatedAt 一变，说明有新的观测，这时才值得重查一次。
+ * 1500ms 防抖把同一轮刷新里的多次快照更新合并成一次查询。
+ */
+const LIVE_REFRESH_DEBOUNCE_MS = 1500
+
 const { t } = useI18n()
+const router = useRouter()
 const history = useHistoryStore()
+const data = useDataStore()
 const { widths, minWidth, startResize } = useColumnResize({
   storageKey: 'ddnetx:cols:history',
   defaults: [128, 112, 176, 300, 220]
@@ -198,6 +219,23 @@ const availableTypes = computed(() => {
     value,
     label: TYPE_LABELS.value[value]
   }))
+})
+
+/**
+ * 首帧是否该显示加载态。
+ *
+ * `idle` 表示「还没发起过任何查询」（store 初始态，缓存为空时就是它）。
+ * 旧写法 `status === 'loading' && events.length === 0` 在首帧为 false，
+ * 而 `empty` 同时为 true，于是首页会先闪一下空态再出内容。
+ *
+ * `offline` 不能算加载中：它表示「有缓存但桥接不可用」，此时该直接渲染缓存
+ * 里的内容（或空态），再转圈就是假加载。
+ */
+const loadingFirstPaint = computed(() => {
+  if (history.eventsStatus === 'idle') {
+    return true
+  }
+  return history.eventsStatus === 'loading' && history.events.length === 0
 })
 
 const displayEvents = computed(() => {
@@ -257,6 +295,39 @@ function clearHistory(): void {
 async function clearConfirmed(): Promise<void> {
   await history.clearHistory()
 }
+
+let liveTimer: ReturnType<typeof setTimeout> | null = null
+
+function scheduleLiveRefresh(): void {
+  if (liveTimer !== null) {
+    clearTimeout(liveTimer)
+  }
+  liveTimer = setTimeout(() => {
+    liveTimer = null
+    // 上一轮还没回来就不再排队，避免请求堆积。
+    if (history.eventsStatus === 'loading') {
+      return
+    }
+    void loadEvents()
+  }, LIVE_REFRESH_DEBOUNCE_MS)
+}
+
+watch(
+  () => data.presence?.updatedAt,
+  (next, previous) => {
+    if (!next || next === previous) {
+      return
+    }
+    scheduleLiveRefresh()
+  }
+)
+
+onBeforeUnmount(() => {
+  if (liveTimer !== null) {
+    clearTimeout(liveTimer)
+    liveTimer = null
+  }
+})
 
 onMounted(() => {
   if (history.events.length === 0) {

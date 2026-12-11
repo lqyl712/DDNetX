@@ -137,7 +137,16 @@ export function registerIpcHandlers(context: AppContext): void {
     context.watchlist.update(idSchema.parse(id), watchPlayerPatchSchema.parse(patch))
   )
   handle(IPC.watchlistRemove, async (id: unknown) => {
-    await context.watchlist.remove(idSchema.parse(id))
+    const playerId = idSchema.parse(id)
+    await context.watchlist.remove(playerId)
+    // 删除成功后再忘状态：顺序不能反 —— 先忘再删，一旦删除失败
+    // 就会留下「行还在、状态没了」的半成品，玩家会永远停在 unknown。
+    //
+    // 为什么必须忘：watch_players 行删除后 player_sessions 级联删除，
+    // 但 PresenceTracker.states 里仍有该 playerId → 下一轮仍产出 offline 转移
+    // → history.record 用已删除的 player_id 插 presence_events
+    // → 外键约束失败 → 整轮刷新抛异常（P1 崩溃路径）。
+    context.presence.forgetPlayer(playerId)
   })
   handle(IPC.watchlistImportConfig, () => context.watchlist.importFromConfig())
   handle(IPC.watchlistSnapshotConfig, () => context.watchlist.snapshotConfig())

@@ -54,6 +54,37 @@ export function formatDuration(seconds: number | null | undefined): string {
   return `${minutes}:${String(secs).padStart(2, '0')}`
 }
 
+/**
+ * 在线时长：< 1 分钟「刚刚」，< 60 分钟「N 分钟」，再长用 H:MM:SS。
+ *
+ * 起始时间来自 `WatchedPresence.lastChangedAt`（进入当前状态的时刻），
+ * 没有观测值时必须显示 '—'，不能假装他刚上线。
+ */
+export function formatOnlineDuration(
+  since: string | null | undefined,
+  now: number = Date.now()
+): string {
+  if (!since) {
+    return '—'
+  }
+  const started = dayjs(since)
+  if (!started.isValid()) {
+    return '—'
+  }
+  const seconds = Math.max(0, Math.floor((now - started.valueOf()) / 1000))
+  if (seconds < 60) {
+    return i18n.global.t('time.justNow')
+  }
+  const minutes = Math.floor(seconds / 60)
+  if (minutes < 60) {
+    return i18n.global.t('time.minutesDuration', { n: minutes })
+  }
+  const hours = Math.floor(minutes / 60)
+  const restMinutes = minutes % 60
+  const restSeconds = seconds % 60
+  return `${hours}:${String(restMinutes).padStart(2, '0')}:${String(restSeconds).padStart(2, '0')}`
+}
+
 export function formatDateTime(value: string | number | null | undefined): string {
   if (value === null || value === undefined || value === '') {
     return '—'

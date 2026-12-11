@@ -23,6 +23,9 @@
         <Files :size="13" />
         {{ t('watchlist.snapshot') }}
       </button>
+      <span class="ml-auto text-[11px] tabular-nums text-[var(--text-muted)]" data-testid="watchlist-summary">
+        {{ t('watchlist.onlineSummary', { online: onlineCount, total: watchlist.players.length }) }}
+      </span>
       <button type="button" class="toolbar-button toolbar-button-primary" @click="openCreate">
         <Plus :size="13" />
         {{ t('watchlist.addPlayer') }}
@@ -52,23 +55,23 @@
           >
             <span class="relative flex min-w-0 items-center gap-1.5 pr-3">
               <Star :size="11" />
-              <span class="truncate">{{ t('watchlist.name') }}</span>
+              <span class="truncate">{{ t('watchlist.player') }}</span>
               <span class="col-resize-handle" @pointerdown="startResize(0, $event)" />
             </span>
             <span class="relative min-w-0 truncate pr-3">
-              {{ t('watchlist.clan') }}
+              {{ t('watchlist.status') }}
               <span class="col-resize-handle" @pointerdown="startResize(1, $event)" />
             </span>
             <span class="relative min-w-0 truncate pr-3">
-              {{ t('watchlist.category') }}
+              {{ t('watchlist.map') }}
               <span class="col-resize-handle" @pointerdown="startResize(2, $event)" />
             </span>
             <span class="relative min-w-0 truncate pr-3">
-              {{ t('watchlist.note') }}
+              {{ t('watchlist.server') }}
               <span class="col-resize-handle" @pointerdown="startResize(3, $event)" />
             </span>
             <span class="relative min-w-0 truncate pr-3">
-              {{ t('watchlist.enabled') }}
+              {{ t('watchlist.duration') }}
               <span class="col-resize-handle" @pointerdown="startResize(4, $event)" />
             </span>
             <span class="relative text-right pr-3">
@@ -78,7 +81,7 @@
             <span />
           </div>
           <div class="min-h-0">
-            <VirtualList :items="displayRows" :item-height="38">
+            <VirtualList :items="displayRows" :item-height="44">
               <template #default="{ item }">
                 <div
                   v-if="item.kind === 'group'"
@@ -94,7 +97,12 @@
                   <Server v-else-if="item.tone === 'server'" :size="13" />
                   <Moon v-else-if="item.tone === 'offline'" :size="13" />
                   <CircleHelp v-else :size="13" />
-                  <span class="min-w-0 flex-1 truncate font-semibold">{{ item.title }}</span>
+                  <span class="min-w-0 flex-1 truncate font-semibold">
+                    {{ item.title }}
+                    <span v-if="item.subtitle" class="ml-1.5 text-[10px] font-normal text-[var(--text-muted)]">
+                      {{ item.subtitle }}
+                    </span>
+                  </span>
                   <span class="rounded bg-black/15 px-1.5 py-0.5 text-[10px]">
                     <template v-if="item.tone === 'offline'">{{ t('status.offline') }}</template>
                     <template v-else-if="item.tone === 'unknown'">{{ t('status.unknown') }}</template>
@@ -109,50 +117,63 @@
                   :style="{ gridTemplateColumns: gridTemplate }"
                 >
                   <div class="flex min-w-0 items-center gap-2" :class="{ 'pl-5': item.nested }">
+                    <TeeAvatar :skin="skinFor(item.player.name)" :size="16" />
+                    <span class="min-w-0">
+                      <RouterLink
+                        :to="`/players/${encodeURIComponent(item.player.name)}`"
+                        class="player-name block truncate hover:text-[var(--accent-strong)]"
+                        :title="item.player.note || undefined"
+                      >
+                        {{ item.player.name }}
+                      </RouterLink>
+                      <span class="block truncate text-[10px] text-[var(--text-muted)]">
+                        <template v-if="item.player.clan">[{{ item.player.clan }}] </template>{{ item.player.category || '—' }}
+                      </span>
+                    </span>
+                  </div>
+                  <span class="min-w-0">
+                    <span
+                      class="inline-block rounded px-1.5 py-0.5 text-[10px]"
+                      :class="stateBadgeClass(item.state)"
+                      :data-testid="`watchlist-state-${item.player.id}`"
+                    >
+                      {{ stateLabel(item.state) }}
+                    </span>
+                  </span>
+                  <span class="min-w-0 truncate">
+                    <RouterLink
+                      v-if="item.mapName"
+                      :to="`/maps/${encodeURIComponent(item.mapName)}`"
+                      class="block truncate hover:text-[var(--accent-strong)]"
+                      :title="item.mapName"
+                    >
+                      {{ item.mapName }}
+                    </RouterLink>
+                    <span v-else class="text-[var(--text-muted)]">—</span>
+                  </span>
+                  <span class="min-w-0 truncate text-[var(--text-secondary)]" :title="item.serverName || undefined">
+                    {{ item.serverName || '—' }}
+                  </span>
+                  <span class="min-w-0 truncate tabular-nums text-[var(--text-secondary)]">
+                    {{ durationLabel(item) }}
+                  </span>
+                  <div class="flex justify-end gap-1">
                     <button
                       type="button"
-                      class="flex h-6 w-6 shrink-0 items-center justify-center rounded hover:bg-[var(--bg-hover)]"
+                      class="flex h-6 w-6 items-center justify-center rounded hover:bg-[var(--bg-hover)]"
                       :class="item.player.starred ? 'text-[var(--amber)]' : 'text-[var(--text-muted)]'"
                       :title="t('watchlist.starGroup')"
                       @click="toggleStar(item.player)"
                     >
                       <Star :size="12" :fill="item.player.starred ? 'currentColor' : 'none'" />
                     </button>
-                    <span
-                      class="h-1.5 w-1.5 shrink-0 rounded-full"
-                      :class="[
-                        item.state === 'online' ? 'bg-[var(--success)]' : 'bg-[var(--text-muted)]',
-                        item.state === 'unknown' ? 'opacity-30' : ''
-                      ]"
-                      :title="item.state === 'online'
-                        ? t('status.online')
-                        : item.state === 'offline'
-                          ? t('status.offline')
-                          : t('status.unknown')"
-                    />
-                    <span class="min-w-0">
-                      <RouterLink :to="`/players/${encodeURIComponent(item.player.name)}`" class="player-name block truncate hover:text-[var(--accent-strong)]">
-                        {{ item.player.name }}
-                      </RouterLink>
-                      <span v-if="!item.nested && item.serverName" class="block truncate text-[10px] text-[var(--text-muted)]">
-                        {{ item.serverName }}
-                      </span>
+                    <span :title="item.player.enabled ? t('watchlist.enabledOn') : t('watchlist.enabledOff')">
+                      <AppSwitch
+                        :model-value="item.player.enabled"
+                        :disabled="watchlist.mutationPending"
+                        @update:model-value="toggleEnabled(item.player)"
+                      />
                     </span>
-                  </div>
-                  <span class="truncate text-[var(--text-secondary)]">{{ item.player.clan || '—' }}</span>
-                  <span class="truncate text-[var(--text-secondary)]">{{ item.player.category || '—' }}</span>
-                  <span class="truncate text-[var(--text-muted)]">{{ item.player.note || '—' }}</span>
-                  <div class="flex items-center gap-1.5">
-                    <AppSwitch
-                      :model-value="item.player.enabled"
-                      :disabled="watchlist.mutationPending"
-                      @update:model-value="toggleEnabled(item.player)"
-                    />
-                    <span :class="item.player.enabled ? 'text-[var(--success)]' : 'text-[var(--text-muted)]'">
-                      {{ item.player.enabled ? t('watchlist.enabledOn') : t('watchlist.enabledOff') }}
-                    </span>
-                  </div>
-                  <div class="flex justify-end gap-1">
                     <button type="button" class="flex h-6 w-6 items-center justify-center rounded text-[var(--text-muted)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]" @click="openEdit(item.player)">
                       <Pencil :size="12" />
                     </button>
@@ -224,7 +245,7 @@
 </template>
 
 <script setup lang="ts">
-import type { WatchPlayer, WatchlistMode } from '@shared/contracts'
+import type { PresenceMatch, PresenceState, WatchPlayer, WatchlistMode } from '@shared/contracts'
 import { CircleHelp, Files, Import, Moon, Pencil, Plus, Server, Star, Trash2, TriangleAlert } from 'lucide-vue-next'
 import { computed, onMounted, reactive, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -232,11 +253,16 @@ import AppDialog from '@/components/common/AppDialog.vue'
 import AppConfirm from '@/components/common/AppConfirm.vue'
 import PageState from '@/components/common/PageState.vue'
 import VirtualList from '@/components/common/VirtualList.vue'
+import TeeAvatar from '@/components/player/TeeAvatar.vue'
 import AppSwitch from '@/components/ui/AppSwitch.vue'
 import { useColumnResize } from '@/composables/useColumnResize'
 import { useDataStore } from '@/stores/data'
 import { useWatchlistStore } from '@/stores/watchlist'
-import { buildWatchlistRows } from '@/utils/watchlist-groups'
+import { formatOnlineDuration } from '@/utils/format'
+import {
+  buildWatchlistRows,
+  type WatchlistPlayerRow
+} from '@/utils/watchlist-groups'
 
 const { t } = useI18n()
 const data = useDataStore()
@@ -247,7 +273,7 @@ const editing = ref<WatchPlayer | null>(null)
 const pendingRemoval = ref<WatchPlayer | null>(null)
 const { gridTemplate, startResize } = useColumnResize({
   storageKey: 'ddnetx:cols:watchlist',
-  defaults: [220, 100, 110, 130, 96, 84]
+  defaults: [240, 88, 170, 220, 96, 96]
 })
 const form = reactive({
   name: '',
@@ -265,6 +291,54 @@ const displayRows = computed(() =>
     unknownGroupLabel: (count) => t('watchlist.unknownGroup', { n: count })
   })
 )
+
+/** 顶部统计：只数关注列表里的玩家，不用 onlineWatched（后者可能含已取消关注的旧条目）。 */
+const onlineCount = computed(
+  () => displayRows.value.filter((row) => row.kind === 'player' && row.state === 'online').length
+)
+
+const STATE_BADGE_CLASS: Record<PresenceState, string> = {
+  online: 'bg-[var(--success-soft)] text-[var(--success)]',
+  offline: 'bg-[var(--bg-chip)] text-[var(--text-muted)]',
+  unknown: 'bg-[var(--amber-soft)] text-[var(--amber)]'
+}
+
+function stateLabel(state: PresenceState): string {
+  if (state === 'online') {
+    return t('status.online')
+  }
+  return state === 'offline' ? t('status.offline') : t('status.unknown')
+}
+
+function stateBadgeClass(state: PresenceState): string {
+  return STATE_BADGE_CLASS[state]
+}
+
+/** 在线时长只对在线行有意义；离线/未知必须显示 '—'，不能沿用旧时间。 */
+function durationLabel(row: WatchlistPlayerRow): string {
+  if (row.state !== 'online') {
+    return '—'
+  }
+  return formatOnlineDuration(row.onlineSince)
+}
+
+/**
+ * 玩家行头像：优先用关注快照里的皮肤，没有就用默认 Tee。
+ *
+ * 先建一次「规范化名 → 皮肤」的索引，避免每一行都扫一遍 presence.watched
+ * （行数上百时是 O(n²)，而且每次重渲染都会重算）。
+ */
+const skinByName = computed(() => {
+  const index = new Map<string, PresenceMatch['skin']>()
+  for (const item of data.presence?.watched ?? []) {
+    index.set(item.name.trim().toLocaleLowerCase(), item.matches[0]?.skin ?? null)
+  }
+  return index
+})
+
+function skinFor(playerName: string): PresenceMatch['skin'] {
+  return skinByName.value.get(playerName.trim().toLocaleLowerCase()) ?? null
+}
 
 function resetForm(): void {
   form.name = ''

@@ -55,11 +55,11 @@
                 :to="`/players/${encodeURIComponent(item.name)}`"
                 class="flex items-center gap-3 px-3 py-2.5 hover:bg-[var(--bg-hover)]"
               >
-                <span class="h-2 w-2 rounded-full bg-[var(--success)] shadow-[0_0_7px_var(--success-glow)]" />
+                <TeeAvatar :skin="item.matches[0]?.skin" :size="16" />
                 <div class="min-w-0 flex-1">
                   <div class="player-name truncate text-[var(--text-primary)]">{{ item.name }}</div>
                   <div class="truncate text-[10px] text-[var(--text-muted)]">
-                    {{ item.matches[0]?.serverName || t('status.unknown') }}
+                    {{ serverMapLabel(item) }}
                   </div>
                 </div>
                 <span class="text-[10px] text-[var(--text-muted)]">
@@ -131,6 +131,7 @@
 </template>
 
 <script setup lang="ts">
+import type { WatchedPresence } from '@shared/contracts'
 import { UserRoundCog } from 'lucide-vue-next'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -156,5 +157,19 @@ const { widths, minWidth, startResize } = useColumnResize({
 })
 
 const topOnline = computed(() => data.onlineWatched.slice(0, 8))
+
+/**
+ * 「服务器 · 地图」：两者都有才拼接，缺一个就显示另一个，
+ * 都缺时显示「未知」——注意是未知而不是离线。
+ */
+function serverMapLabel(item: WatchedPresence): string {
+  const match = item.matches[0]
+  const server = match?.serverName || match?.serverAddress || ''
+  const map = match?.map ?? ''
+  if (server && map) {
+    return `${server} · ${map}`
+  }
+  return server || map || t('status.unknown')
+}
 const topFinishes = computed(() => data.latestFinishes.slice(0, 8))
 </script>

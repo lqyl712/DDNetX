@@ -49,6 +49,9 @@
               </span>
               <span class="shrink-0 text-[10px] text-[var(--text-muted)]">{{ group.players.length }}</span>
             </div>
+            <div v-if="group.mapName" class="mt-0.5 truncate pl-3.5 text-[10px] text-[var(--text-muted)]">
+              {{ group.mapName }}
+            </div>
             <div class="mt-1 space-y-0.5 pl-3.5">
               <RouterLink
                 v-for="player in group.players"
@@ -108,6 +111,7 @@ const serverGroups = computed(() => {
   const groups = new Map<string, {
     key: string
     serverName: string
+    mapName: string
     players: Array<{ playerId: number; name: string; clan: string; skin: PresenceMatch['skin'] }>
   }>()
 
@@ -120,6 +124,7 @@ const serverGroups = computed(() => {
       const group = groups.get(key) ?? {
         key,
         serverName: match.serverName || match.serverAddress,
+        mapName: match.map ?? '',
         players: []
       }
       if (!group.players.some((item) => item.playerId === player.playerId)) {

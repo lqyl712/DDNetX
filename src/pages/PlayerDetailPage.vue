@@ -43,6 +43,82 @@
           </div>
         </section>
 
+        <section class="panel overflow-hidden" data-testid="player-current-status">
+          <div class="flex h-11 items-center justify-between border-b border-[var(--border-subtle)] px-3">
+            <div class="text-[12px] font-semibold text-[var(--text-secondary)]">{{ t('player.currentStatus') }}</div>
+            <span
+              v-if="online.state === 'online'"
+              class="rounded bg-[var(--success-soft)] px-1.5 py-0.5 text-[10px] text-[var(--success)]"
+            >
+              {{ t('player.playingOn') }}
+            </span>
+          </div>
+
+          <div v-if="online.state === 'online' && online.match" class="p-3">
+            <div class="flex flex-wrap items-center gap-2 text-[12px]">
+              <span class="h-2 w-2 shrink-0 rounded-full bg-[var(--success)] shadow-[0_0_7px_var(--success-glow)]" />
+              <span class="font-medium text-[var(--success)]">{{ t('player.playingOn') }}</span>
+            </div>
+            <div class="mt-2 grid grid-cols-1 gap-2 text-[11px] md:grid-cols-3">
+              <div class="min-w-0">
+                <div class="text-[10px] text-[var(--text-muted)]">{{ t('player.currentServer') }}</div>
+                <div class="mt-0.5 truncate text-[var(--text-primary)]" data-testid="player-current-server">
+                  {{ online.match.serverName || online.match.serverAddress || '—' }}
+                </div>
+              </div>
+              <div class="min-w-0">
+                <div class="text-[10px] text-[var(--text-muted)]">{{ t('player.currentMap') }}</div>
+                <RouterLink
+                  v-if="online.match.map"
+                  :to="`/maps/${encodeURIComponent(online.match.map)}`"
+                  class="mt-0.5 block truncate text-[var(--text-primary)] hover:text-[var(--accent-strong)]"
+                  data-testid="player-current-map"
+                >
+                  {{ online.match.map }}
+                </RouterLink>
+                <div v-else class="mt-0.5 text-[var(--text-muted)]">—</div>
+              </div>
+              <div class="min-w-0">
+                <div class="text-[10px] text-[var(--text-muted)]">{{ t('player.currentSince') }}</div>
+                <div class="mt-0.5 truncate text-[var(--text-primary)]" data-testid="player-current-since">
+                  {{ onlineSinceLabel }}
+                </div>
+              </div>
+            </div>
+            <div class="mt-3 flex justify-end">
+              <button
+                type="button"
+                class="toolbar-button toolbar-button-primary"
+                :disabled="joining"
+                @click="joinCurrentServer"
+              >
+                <LogIn :size="13" />
+                {{ t('player.joinNow') }}
+              </button>
+            </div>
+          </div>
+
+          <div v-else-if="online.state === 'offline'" class="p-3">
+            <div class="flex flex-wrap items-center gap-2 text-[12px]">
+              <span class="h-2 w-2 shrink-0 rounded-full bg-[var(--text-muted)]" />
+              <span class="font-medium text-[var(--text-secondary)]">{{ t('player.offlineConfirmed') }}</span>
+            </div>
+            <div v-if="lastSeenLabel" class="mt-1.5 text-[11px] text-[var(--text-muted)]">
+              {{ t('player.lastSeen') }} {{ lastSeenLabel }}
+            </div>
+          </div>
+
+          <div v-else class="p-3">
+            <div class="flex flex-wrap items-center gap-2 text-[12px]">
+              <span class="h-2 w-2 shrink-0 rounded-full bg-[var(--text-muted)] opacity-40" />
+              <span class="font-medium text-[var(--text-secondary)]">{{ t('player.notObserved') }}</span>
+            </div>
+            <div class="mt-1.5 text-[11px] leading-4 text-[var(--text-muted)]">
+              {{ t('player.statusUnknownHint') }}
+            </div>
+          </div>
+        </section>
+
         <section class="panel overflow-hidden">
           <div class="flex h-11 items-center justify-between border-b border-[var(--border-subtle)] px-3">
             <div class="text-[12px] font-semibold text-[var(--text-secondary)]">{{ t('player.mapProgress') }}</div>
@@ -198,7 +274,7 @@
 
 <script setup lang="ts">
 import type { PlayerDetail } from '@shared/contracts'
-import { RefreshCw, TriangleAlert } from 'lucide-vue-next'
+import { LogIn, RefreshCw, TriangleAlert } from 'lucide-vue-next'
 import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute } from 'vue-router'
@@ -214,10 +290,12 @@ import { useUiStore } from '@/stores/ui'
 import { isCacheStale, readCache, writeCache } from '@/utils/cache'
 import { isPlayerDetail } from '@/utils/cache-guards'
 import { compareTypeOrder, mapTypeLabel } from '@/utils/map-type'
+import { resolvePlayerOnline } from '@/utils/player-online'
 import {
   formatDateTime,
   formatDuration,
   formatNumber,
+  formatOnlineDuration,
   formatSourceLabel
 } from '@/utils/format'
 
@@ -262,6 +340,56 @@ const {
   storageKey: 'ddnetx:cols:player-finishes',
   defaults: [320, 110, 130, 180]
 })
+
+/** 当前在线状态：以关注快照为主，服务器列表作为补充证据（永远不判离线）。 */
+const online = computed(() =>
+  resolvePlayerOnline(name.value, data.presence, data.servers)
+)
+
+const watchedPresence = computed(() => {
+  const target = name.value.trim().toLocaleLowerCase()
+  if (!target) {
+    return null
+  }
+  return (
+    data.presence?.watched.find(
+      (item) => item.name.trim().toLocaleLowerCase() === target
+    ) ?? null
+  )
+})
+
+/**
+ * 在线时长只在「关注快照」有 lastChangedAt 时才有意义。
+ * 走服务器列表（source === 'servers'）时没有起始时刻，显示 '—'。
+ */
+const onlineSinceLabel = computed(() => {
+  if (online.value.source !== 'presence') {
+    return '—'
+  }
+  return formatOnlineDuration(watchedPresence.value?.lastChangedAt)
+})
+
+const lastSeenLabel = computed(() => {
+  const lastSeenAt = watchedPresence.value?.lastSeenAt
+  return lastSeenAt ? formatDateTime(lastSeenAt) : ''
+})
+
+const joining = ref(false)
+
+async function joinCurrentServer(): Promise<void> {
+  const address = online.value.match?.serverAddress
+  if (!address || joining.value) {
+    return
+  }
+  joining.value = true
+  try {
+    await data.joinServerAddress(address)
+  } catch (cause) {
+    error.value = getErrorMessage(cause)
+  } finally {
+    joining.value = false
+  }
+}
 
 const typeProgress = computed(() =>
   [...(profile.value?.typeProgress ?? [])].sort((left, right) =>

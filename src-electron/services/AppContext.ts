@@ -79,7 +79,9 @@ export class AppContext {
       { appDataDir: this.paths.getDdnetDataDir() },
       this.chatLog,
       this.paths,
-      this.settings
+      this.settings,
+      // join/leave/finish 落 presence_events：好友动态需要日志侧的实时事实。
+      this.history
     )
     this.notifications = new NotificationService(this.database, this.settings)
     this.http = new HttpClient(this.database)

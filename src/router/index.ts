@@ -8,13 +8,14 @@ const router = createRouter({
   routes: [
     {
       path: '/',
-      redirect: '/dashboard'
+      redirect: '/history'
     },
     {
       path: '/dashboard',
       name: 'dashboard',
       component: () => import('@/pages/DashboardPage.vue'),
-      meta: { titleKey: 'nav.dashboard' }
+      // 侧栏第二项是「概览」，标题栏必须跟着走，否则出现「侧栏概览 / 标题栏首页」。
+      meta: { titleKey: 'nav.overviewPage' }
     },
     {
       path: '/watchlist',
@@ -72,7 +73,7 @@ const router = createRouter({
     },
     {
       path: '/:pathMatch(.*)*',
-      redirect: '/dashboard'
+      redirect: '/history'
     }
   ]
 })
