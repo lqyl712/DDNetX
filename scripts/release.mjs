@@ -39,6 +39,30 @@ async function sha256(filePath) {
   return hash.digest('hex')
 }
 
+/**
+ * 判断产物类型。
+ *
+ * 三类产物面向不同用户，命名必须能一眼区分，否则用户会下错：
+ *   - setup.exe    安装版：写注册表、建快捷方式、可卸载
+ *   - portable.exe 便携版：单文件自解压，双击即用但每次启动要解压
+ *   - win64.zip    免安装绿色版：解压即用、启动最快，适合放 U 盘
+ */
+function classifyAsset(name) {
+  if (/-win64\.zip$/i.test(name)) {
+    return 'zip'
+  }
+  if (/-portable\.exe$/i.test(name)) {
+    return 'portable'
+  }
+  if (/-setup\.exe$/i.test(name)) {
+    return 'nsis'
+  }
+  if (/\.blockmap$/i.test(name)) {
+    return 'blockmap'
+  }
+  return 'other'
+}
+
 async function main() {
   const version = await readVersion()
   let entries
@@ -63,7 +87,7 @@ async function main() {
     assets.push({
       name,
       size: info.size,
-      kind: /portable/i.test(name) ? 'portable' : /setup/i.test(name) ? 'nsis' : 'other',
+      kind: classifyAsset(name),
       sha256: await sha256(fullPath)
     })
   }
@@ -87,7 +111,10 @@ async function main() {
     console.log(`  - ${asset.name} (${asset.kind}, ${(asset.size / 1024 / 1024).toFixed(1)} MB)`)
   }
   console.log(`[release] 下一步：git tag v${version} && git push origin v${version}`)
-  console.log(`[release] 在 GitHub Release 中同时上传 -setup.exe 与 -portable.exe`)
+  console.log('[release] Release 需要上传三类产物：')
+  console.log('  -setup.exe   安装版（开始菜单/桌面快捷方式，可卸载）')
+  console.log('  -portable.exe 便携版单文件（双击即用，启动稍慢）')
+  console.log('  -win64.zip    免安装绿色版压缩包（解压即用，启动最快）')
 }
 
 main().catch((error) => {

@@ -124,6 +124,12 @@
           "arch": [
             "x64"
           ]
+        },
+        {
+          "target": "zip",
+          "arch": [
+            "x64"
+          ]
         }
       ],
       "icon": "images/icon.ico",
@@ -142,7 +148,8 @@
       "artifactName": "${productName}-${version}-x64-portable.${ext}"
     },
     "publish": null,
-    "electronDist": "node_modules/electron/dist"
+    "electronDist": "node_modules/electron/dist",
+    "artifactName": "${productName}-${version}-x64-win64.${ext}"
   },
   "engines": {
     "node": ">=24.15.0",
