@@ -1,0 +1,89 @@
+import { getActivePinia } from 'pinia'
+import { createRouter, createWebHashHistory } from 'vue-router'
+import i18n from '@/i18n'
+import { useUiStore } from '@/stores/ui'
+
+const router = createRouter({
+  history: createWebHashHistory(),
+  routes: [
+    {
+      path: '/',
+      redirect: '/dashboard'
+    },
+    {
+      path: '/dashboard',
+      name: 'dashboard',
+      component: () => import('@/pages/DashboardPage.vue'),
+      meta: { titleKey: 'nav.dashboard' }
+    },
+    {
+      path: '/watchlist',
+      name: 'watchlist',
+      component: () => import('@/pages/WatchlistPage.vue'),
+      meta: { titleKey: 'nav.watchlist' }
+    },
+    {
+      path: '/online',
+      name: 'online',
+      component: () => import('@/pages/OnlinePage.vue'),
+      meta: { titleKey: 'nav.online' }
+    },
+    {
+      path: '/servers',
+      name: 'servers',
+      component: () => import('@/pages/ServersPage.vue'),
+      meta: { titleKey: 'nav.servers' }
+    },
+    {
+      path: '/maps',
+      name: 'maps',
+      component: () => import('@/pages/MapsPage.vue'),
+      meta: { titleKey: 'nav.maps' }
+    },
+    {
+      path: '/rankings',
+      name: 'rankings',
+      component: () => import('@/pages/RankingsPage.vue'),
+      meta: { titleKey: 'nav.rankings' }
+    },
+    {
+      path: '/history',
+      name: 'history',
+      component: () => import('@/pages/HistoryPage.vue'),
+      meta: { titleKey: 'nav.history' }
+    },
+    {
+      path: '/settings',
+      name: 'settings',
+      component: () => import('@/pages/SettingsPage.vue'),
+      meta: { titleKey: 'nav.settings' }
+    },
+    {
+      path: '/players/:name',
+      name: 'player-detail',
+      component: () => import('@/pages/PlayerDetailPage.vue'),
+      meta: { titleKey: 'player.title', detail: true }
+    },
+    {
+      path: '/maps/:name',
+      name: 'map-detail',
+      component: () => import('@/pages/MapDetailPage.vue'),
+      meta: { titleKey: 'maps.title', detail: true }
+    },
+    {
+      path: '/:pathMatch(.*)*',
+      redirect: '/dashboard'
+    }
+  ]
+})
+
+router.afterEach((to) => {
+  const titleKey = typeof to.meta.titleKey === 'string' ? to.meta.titleKey : 'app.name'
+  document.title = `${i18n.global.t(titleKey)} · DDNetX`
+  // 路由守卫运行在组件之外，仅在 Pinia 已激活时才按需访问 store。
+  if (getActivePinia()) {
+    useUiStore().markRouteChanged()
+  }
+})
+
+export default router

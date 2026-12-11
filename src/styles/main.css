@@ -1,0 +1,305 @@
+@import "tailwindcss";
+
+:root {
+  color-scheme: dark;
+  --bg-canvas: #0a0e13;
+  --bg-titlebar: #10161e;
+  --bg-sidebar: #0d131b;
+  --bg-panel: #121a23;
+  --bg-panel-raised: #18212c;
+  --bg-hover: #1e2a36;
+  --border-subtle: #22303e;
+  --border-strong: #324559;
+  --text-primary: #eaf1f8;
+  --text-secondary: #a1b2c3;
+  --text-muted: #788a9c;
+  --accent: #2f9ee8;
+  --accent-strong: #5cb8f5;
+  --cyan: #32c8c8;
+  --amber: #f1b84b;
+  --success: #46c37b;
+  --violet: #a78bfa;
+  --danger: #ef6b6b;
+  --bg-elevated: #0e161e;
+  --bg-inset: #0a1016;
+  --bg-table-head: #0f171f;
+  --bg-input: #0c131a;
+  --bg-soft: #111a22;
+  --bg-chip: #1a2734;
+  --bg-track: #26333f;
+  --accent-text: #8ed2fb;
+  --accent-soft: rgb(47 158 232 / 15%);
+  --accent-soft-strong: rgb(47 158 232 / 22%);
+  --accent-line: rgb(47 158 232 / 45%);
+  --focus-ring: rgb(47 158 232 / 20%);
+  --success-soft: rgb(70 195 123 / 14%);
+  --success-glow: rgb(70 195 123 / 55%);
+  --amber-soft: rgb(241 184 75 / 12%);
+  --amber-line: rgb(241 184 75 / 30%);
+  --cyan-soft: rgb(50 200 200 / 14%);
+  --cyan-line: rgb(50 200 200 / 26%);
+  --violet-soft: rgb(167 139 250 / 15%);
+  --danger-soft: rgb(239 107 107 / 12%);
+  --danger-line: rgb(239 107 107 / 35%);
+  --danger-text: #f39a9a;
+  --danger-contrast: #b73b42;
+  --sidebar-width: 220px;
+  --sidebar-collapsed-width: 56px;
+  --titlebar-height: 36px;
+  --statusbar-height: 28px;
+  --context-width: 300px;
+}
+
+:root[data-theme='light'] {
+  color-scheme: light;
+  --bg-canvas: #f4f6f9;
+  --bg-titlebar: #eef1f5;
+  --bg-sidebar: #eef1f5;
+  --bg-panel: #ffffff;
+  --bg-panel-raised: #f7f9fc;
+  --bg-hover: #e9eef5;
+  --border-subtle: #dbe2ea;
+  --border-strong: #c3cdd9;
+  --text-primary: #17202b;
+  --text-secondary: #4b5a6b;
+  --text-muted: #64748b;
+  --accent: #2f9ee8;
+  --accent-strong: #1d7fc4;
+  --cyan: #0f8f8f;
+  --amber: #a9761a;
+  --success: #2f9d5f;
+  --violet: #6d4bd8;
+  --danger: #d64545;
+  --bg-elevated: #ffffff;
+  --bg-inset: #eef2f6;
+  --bg-table-head: #f2f5f9;
+  --bg-input: #ffffff;
+  --bg-soft: #f2f5f9;
+  --bg-chip: #e5eaf1;
+  --bg-track: #dce3ec;
+  --accent-text: #1a6cb5;
+  --accent-soft: rgb(47 158 232 / 14%);
+  --accent-soft-strong: rgb(47 158 232 / 20%);
+  --accent-line: rgb(47 158 232 / 40%);
+  --focus-ring: rgb(47 158 232 / 18%);
+  --success-soft: rgb(47 157 95 / 12%);
+  --success-glow: rgb(47 157 95 / 45%);
+  --amber-soft: rgb(169 118 26 / 10%);
+  --amber-line: rgb(169 118 26 / 28%);
+  --cyan-soft: rgb(15 143 143 / 12%);
+  --cyan-line: rgb(15 143 143 / 24%);
+  --violet-soft: rgb(109 75 216 / 12%);
+  --danger-soft: rgb(214 69 69 / 10%);
+  --danger-line: rgb(214 69 69 / 30%);
+  --danger-text: #b93b3b;
+  --danger-contrast: #c8383f;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#app {
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  overflow: hidden;
+}
+
+body {
+  background: var(--bg-canvas);
+  color: var(--text-primary);
+  font-family: "Segoe UI", "Microsoft YaHei UI", sans-serif;
+  font-size: 13px;
+  text-rendering: optimizeLegibility;
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+}
+
+button {
+  color: inherit;
+}
+
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--border-strong);
+  border-radius: 8px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: var(--text-muted);
+}
+
+.titlebar-drag {
+  -webkit-app-region: drag;
+}
+
+.titlebar-no-drag {
+  -webkit-app-region: no-drag;
+}
+
+.panel {
+  border: 1px solid var(--border-subtle);
+  border-radius: 8px;
+  background: var(--bg-panel);
+}
+
+.panel-raised {
+  border: 1px solid var(--border-strong);
+  border-radius: 8px;
+  background: var(--bg-panel-raised);
+}
+
+.input-control {
+  height: 30px;
+  min-width: 0;
+  border: 1px solid var(--border-subtle);
+  border-radius: 6px;
+  background: var(--bg-input);
+  color: var(--text-primary);
+  padding: 0 9px;
+  outline: none;
+}
+
+.input-control:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px var(--focus-ring);
+}
+
+.toolbar-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 30px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 6px;
+  background: var(--bg-panel-raised);
+  color: var(--text-secondary);
+  padding: 0 10px;
+  white-space: nowrap;
+  transition: background 120ms ease, border-color 120ms ease, color 120ms ease;
+}
+
+.toolbar-button:hover {
+  border-color: var(--border-strong);
+  background: var(--bg-hover);
+  color: var(--text-primary);
+}
+
+.toolbar-button:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+.toolbar-button-primary {
+  border-color: var(--accent-line);
+  background: var(--accent-soft);
+  color: var(--accent-text);
+}
+
+.toolbar-button-danger {
+  border-color: var(--danger-line);
+  color: var(--danger-text);
+}
+
+.data-table {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+}
+
+.data-table th {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  height: 34px;
+  border-bottom: 1px solid var(--border-subtle);
+  background: var(--bg-table-head);
+  color: var(--text-muted);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0;
+  padding: 0 12px;
+  text-align: left;
+}
+
+.data-table td {
+  border-bottom: 1px solid var(--border-subtle);
+  color: var(--text-secondary);
+  padding: 7px 12px;
+}
+
+.data-table tbody tr:hover {
+  background: var(--bg-hover);
+}
+
+.player-name {
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.map-name {
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.truncate-cell {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.col-resize-handle {
+  position: absolute;
+  top: 50%;
+  right: -3px;
+  width: 7px;
+  height: 15px;
+  transform: translateY(-50%);
+  border-radius: 3px;
+  cursor: col-resize;
+  touch-action: none;
+}
+
+.col-resize-handle:hover {
+  background: var(--accent);
+}
+
+.fade-enter-active,
+.fade-leave-active {
+  transition: opacity 120ms ease;
+}
+
+.fade-enter-from,
+.fade-leave-to {
+  opacity: 0;
+}
+
+@media (max-width: 1080px) {
+  :root {
+    --context-width: 260px;
+  }
+}
+
+@media (max-width: 900px) {
+  :root {
+    --sidebar-width: 190px;
+    --context-width: 240px;
+  }
+}

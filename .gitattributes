@@ -1,0 +1,19 @@
+# Normalize line endings in the repository: LF everywhere.
+* text=auto eol=lf
+
+# Windows scripts must keep CRLF so cmd.exe parses them reliably.
+*.bat text eol=crlf
+*.cmd text eol=crlf
+
+# Binary assets: never convert.
+*.png binary
+*.ico binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.exe binary
+*.zip binary
+*.7z binary
+
+# Keep lockfiles and generated artifacts out of diffs noise.
+package-lock.json -diff linguist-generated

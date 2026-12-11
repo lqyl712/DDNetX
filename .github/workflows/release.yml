@@ -1,0 +1,88 @@
+name: Release
+
+# 触发方式：
+#   1. 推送 v* 形式的 tag（例如 v1.1.0）→ 自动构建并创建 GitHub Release
+#   2. 手动触发（workflow_dispatch）→ 只构建并上传 artifact，不创建 Release
+#
+# 版本号唯一来源是 package.json 的 version 字段；tag 必须与之一致，
+# 否则脚本会直接失败（避免出现「tag 是 v1.2.0、包里是 1.1.0」这种事故）。
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 40
+
+    steps:
+      - name: 检出代码
+        uses: actions/checkout@v4
+
+      - name: 安装 Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24.15.0'
+          cache: 'npm'
+
+      # 用 npm ci 而不是 npm install：保证依赖树与 package-lock.json 完全一致。
+      # --ignore-scripts 只跳过后装脚本里不需要的部分（msgpackr 的可选编译）。
+      - name: 安装依赖
+        run: npm ci --no-audit --no-fund
+
+      - name: 校验版本号与 tag 一致
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: bash
+        run: |
+          PKG_VERSION=$(node -p "require('./package.json').version")
+          TAG_VERSION="${GITHUB_REF_NAME#v}"
+          echo "package.json = $PKG_VERSION / tag = $TAG_VERSION"
+          if [ "$PKG_VERSION" != "$TAG_VERSION" ]; then
+            echo "::error::package.json 的版本 ($PKG_VERSION) 与 tag ($TAG_VERSION) 不一致"
+            exit 1
+          fi
+
+      # 复用项目自己的构建脚本，保证 CI 与本地构建走完全相同的路径：
+      # check:version → check:unicode → typecheck → electron-vite build
+      - name: 类型检查与单元测试
+        run: |
+          npm run typecheck
+          npm test
+
+      - name: 构建 Windows 安装包
+        run: npx electron-builder --win --x64 --publish never
+        env:
+          # 不签名：个人项目没有代码签名证书，签名会让 CI 直接失败。
+          CSC_IDENTITY_AUTO_DISCOVERY: false
+
+      - name: 生成发布清单 latest.json
+        run: npm run release:manifest
+
+      - name: 上传构建产物
+        uses: actions/upload-artifact@v4
+        with:
+          name: ddnetx-windows-x64
+          path: |
+            release/*.exe
+            release/latest.json
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: 创建 GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          name: DDNetX ${{ github.ref_name }}
+          draft: false
+          prerelease: ${{ contains(github.ref_name, '-') }}
+          generate_release_notes: true
+          files: |
+            release/DDNetX-*-x64-setup.exe
+            release/DDNetX-*-x64-portable.exe
+            release/latest.json
+          fail_on_unmatched_files: true

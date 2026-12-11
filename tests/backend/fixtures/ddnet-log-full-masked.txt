@@ -1,0 +1,227 @@
+2026-12-08 20:37:54 I chat/server: *** 'NAME' entered and joined the game
+2026-12-08 20:37:54 I chat/server: *** DDraceNetwork Mod. Version: 0.6, 20.3
+2026-12-08 20:37:54 I chat/server: *** please visit DDNet.org or say /info and make sure to read our /rules
+2026-12-08 20:37:54 I chat/server: *** Welcome to DDraceNetwork!
+2026-12-08 20:37:58 I chat/server: *** 'NAME' entered and joined the game
+2026-12-08 20:37:58 I chat/server: *** 'NAME' has left the game
+2026-12-08 20:38:01 I chat/server: *** 'NAME' entered and joined the game
+2026-12-08 20:38:01 I chat/all: NAME: 1
+2026-12-08 20:38:09 I chat/all: NAME: 2
+2026-12-08 20:38:11 I chat/server: *** 'NAME' has left the game
+2026-12-08 20:38:13 I chat/server: *** 'NAME' entered and joined the game
+2026-12-08 20:38:19 I chat/server: *** 'NAME' entered and joined the game
+2026-12-08 20:38:23 I chat/all: NAME: 你故意的
+2026-12-08 20:38:34 I chat/server: *** You are now in a solo part
+2026-12-08 20:38:36 I chat/server: *** You are now out of the solo part
+2026-12-08 20:38:49 I chat/server: *** 'NAME' has left the game
+2026-12-08 20:38:50 I chat/all: NAME: 20、
+2026-12-08 20:38:51 I chat/all: NAME: 急急急
+2026-12-08 20:39:12 I chat/all: NAME: 红红火火
+2026-12-08 20:39:27 I chat/all: NAME: 日富美suki: 恰恰
+2026-12-08 20:39:27 I chat/all: NAME: 直接上，别动
+2026-12-08 20:39:28 I chat/server: *** 'NAME' would have timed out, but can use timeout protection now
+2026-12-08 20:39:33 I chat/all: NAME: 最高城:  恰
+2026-12-08 20:39:35 I chat/all: NAME: 你是哪边
+2026-12-08 20:39:36 I chat/all: NAME: 恰
+2026-12-08 20:39:41 I chat/server: *** 'NAME' would have timed out, but can use timeout protection now
+2026-12-08 20:39:44 I chat/server: *** 'NAME' entered and joined the game
+2026-12-08 20:39:48 I chat/all: NAME: 炮
+2026-12-08 20:39:51 I chat/server: *** 'NAME' entered and joined the game
+2026-12-08 20:39:57 I chat/server: *** 'NAME' has left the game
+2026-12-08 20:40:06 I chat/server: *** 'NAME' entered and joined the game
+2026-12-08 20:40:09 I chat/server: *** 'NAME' entered and joined the game
+2026-12-08 20:40:10 I chat/server: *** 'NAME' entered and joined the game
+2026-12-08 20:40:11 I chat/server: *** 'NAME' entered and joined the game
+2026-12-08 20:40:12 I chat/server: *** 'NAME' has left the game (Timeout Protection used)
+2026-12-08 20:40:19 I chat/all: NAME: Dorothy丶c:
+2026-12-08 20:40:20 I chat/server: *** 'NAME' entered and joined the game
+2026-12-08 20:40:21 I chat/server: *** 'NAME' has left the game
+2026-12-08 20:40:23 I chat/server: *** 'NAME' entered and joined the game
+2026-12-08 20:40:26 I chat/server: *** 'NAME' entered and joined the game
+2026-12-08 20:40:43 I chat/server: *** 'NAME' entered and joined the game
+2026-12-08 20:40:43 I chat/server: *** DDraceNetwork Mod. Version: 0.6, 20.3
+2026-12-08 20:40:43 I chat/server: *** please visit DDNet.org or say /info and make sure to read our /rules
+2026-12-08 20:40:43 I chat/server: *** Welcome to DDraceNetwork!
+2026-12-08 20:40:44 I chat/server: *** 'NAME' entered and joined the game
+2026-12-08 20:40:44 I chat/server: *** You are now in a solo part
+2026-12-08 20:40:45 I chat/server: *** You have a jetpack gun
+2026-12-08 20:40:47 I chat/server: *** 'NAME' has left the game (Timeout Protection used)
+2026-12-08 20:40:54 I chat/all: NAME: Narcissus:
+2026-12-08 20:41:05 I chat/all: NAME: what happen
+2026-12-08 20:41:06 I chat/server: *** You lost your jetpack gun
+2026-12-08 20:41:06 I chat/server: *** You are now out of the solo part
+2026-12-08 20:41:17 I chat/server: *** You are now in a solo part
+2026-12-08 20:41:17 I chat/server: *** You have a jetpack gun
+2026-12-08 20:41:29 I chat/server: *** You lost your jetpack gun
+2026-12-08 20:41:29 I chat/server: *** You have a jetpack gun
+2026-12-08 20:41:32 I chat/server: *** You lost your jetpack gun
+2026-12-08 20:41:32 I chat/server: *** You are now out of the solo part
+2026-12-08 20:41:36 I chat/server: *** 'NAME' has left the game
+2026-12-08 20:41:43 I chat/server: *** You are now in a solo part
+2026-12-08 20:41:43 I chat/server: *** You have a jetpack gun
+2026-12-08 20:41:48 I chat/server: *** You are now in a solo part
+2026-12-08 20:41:48 I chat/server: *** You have a jetpack gun
+2026-12-08 20:42:00 I chat/server: *** You lost your jetpack gun
+2026-12-08 20:42:00 I chat/server: *** You are now out of the solo part
+2026-12-08 20:42:27 I chat/server: *** 'NAME' entered and joined the game
+2026-12-08 20:42:27 I chat/server: *** DDraceNetwork Mod. Version: 0.6, 20.3
+2026-12-08 20:42:27 I chat/server: *** please visit DDNet.org or say /info and make sure to read our /rules
+2026-12-08 20:42:27 I chat/server: *** Welcome to DDraceNetwork!
+2026-12-08 20:42:29 I chat/all: NAME: 如果是我们的话大概只需要2个小时左右
+2026-12-08 20:42:34 I chat/all: NAME: 但是跑了一个小时了还在1/7左右
+2026-12-08 20:42:38 I chat/server: *** 'NAME' has left the game
+2026-12-08 20:42:44 I chat/all: NAME: 起码要6到7个小时了
+2026-12-08 20:42:52 I chat/all: NAME: wdf
+2026-12-08 20:43:00 I chat/all: NAME: 看傻了
+2026-12-08 20:43:05 I chat/all: NAME: wgtxbjvbk:
+2026-12-08 20:43:08 I chat/all: NAME: 大部分但是gores
+2026-12-08 20:43:12 I chat/all: NAME: 都是
+2026-12-08 20:43:26 I chat/server: *** 'NAME' entered and joined the game
+2026-12-08 20:43:37 I chat/all: NAME: 一飞舒适区
+2026-12-08 20:43:43 I chat/all: NAME: 、
+2026-12-08 20:43:45 I chat/all: NAME: 我去
+2026-12-08 20:43:51 I chat/server: *** 'NAME' entered and joined the game
+2026-12-08 21:11:29 I chat/server: *** 'NAME' entered and joined the game
+2026-12-08 21:11:29 I chat/server: *** DDraceNetwork Mod. Version: 0.6, 20.3
+2026-12-08 21:11:29 I chat/server: *** please visit DDNet.org or say /info and make sure to read our /rules
+2026-12-08 21:11:29 I chat/server: *** Welcome to DDraceNetwork!
+2026-12-08 21:11:34 I chat/all: NAME: Also: 宝
+2026-12-08 21:11:37 I chat/server: *** 'NAME' entered and joined the game
+2026-12-08 21:11:37 I chat/server: *** DDraceNetwork Mod. Version: 0.6, 20.3
+2026-12-08 21:11:37 I chat/server: *** please visit DDNet.org or say /info and make sure to read our /rules
+2026-12-08 21:11:37 I chat/server: *** Welcome to DDraceNetwork!
+2026-12-08 21:11:38 I chat/server: *** 'NAME' joined team 10
+2026-12-08 21:11:38 I chat/server: *** 'NAME' entered and joined the game
+2026-12-08 21:11:38 I chat/server: *** 'NAME' has left the game
+2026-12-08 21:11:39 I chat/server: *** 'NAME' joined team 10
+2026-12-08 21:11:41 I chat/server: *** 'NAME' entered and joined the game
+2026-12-08 21:11:43 I chat/all: NAME: 你看那个单人图
+2026-12-08 21:11:45 I chat/team: NAME: 1
+2026-12-08 21:11:45 I chat/server: *** 'NAME' has left the game
+2026-12-08 21:11:47 I chat/all: NAME: 1
+2026-12-08 21:11:48 I chat/team: NAME: 1
+2026-12-08 21:11:48 I chat/server: *** 'NAME' has left the game
+2026-12-08 21:11:49 I chat/all: NAME: MoShui: 咕
+2026-12-08 21:11:52 I chat/whisper: → NAME: 1
+2026-12-08 21:11:52 I chat/whisper: ← NAME: 1
+2026-12-08 21:11:55 I chat/all: NAME: 我来
+2026-12-08 21:11:56 I chat/whisper: → NAME:  1
+2026-12-08 21:11:56 I chat/whisper: ← NAME:  1
+2026-12-08 21:11:57 I chat/team: NAME: 1
+2026-12-08 21:11:59 I chat/team: NAME: 1
+2026-12-08 21:12:00 I chat/all: NAME: 等大佬
+2026-12-08 21:12:01 I chat/all: NAME: 没贴
+2026-12-08 21:12:01 I chat/all: NAME: 好厉害
+2026-12-08 21:12:02 I chat/all: NAME: 这个他大残
+2026-12-08 21:12:06 I chat/server: *** 'NAME' entered and joined the game
+2026-12-08 21:12:06 I chat/server: *** DDraceNetwork Mod. Version: 0.6, 20.3
+2026-12-08 21:12:06 I chat/server: *** please visit DDNet.org or say /info and make sure to read our /rules
+2026-12-08 21:12:06 I chat/server: *** Welcome to DDraceNetwork!
+2026-12-08 21:12:21 I chat/server: *** 'NAME' entered and joined the game
+2026-12-08 21:12:21 I chat/server: *** DDraceNetwork Mod. Version: 0.6, 20.3
+2026-12-08 21:12:21 I chat/server: *** please visit DDNet.org or say /info and make sure to read our /rules
+2026-12-08 21:12:21 I chat/server: *** Welcome to DDraceNetwork!
+2026-12-08 21:12:30 I chat/server: *** 'NAME' entered and joined the game
+2026-12-08 21:12:31 I chat/all: NAME: ！！！
+2026-12-08 21:12:32 I chat/all: NAME: 啊
+2026-12-08 21:12:36 I chat/all: NAME: bbbb
+2026-12-08 21:12:36 I chat/whisper: → NAME: 喵
+2026-12-08 21:12:41 I chat/server: *** 'NAME' entered and joined the game
+2026-12-08 21:12:42 I chat/server: *** 'NAME' entered and joined the game
+2026-12-08 21:12:44 I chat/all: NAME: ┭┮﹏┭┮
+2026-12-08 21:12:44 I chat/all: NAME: 99
+2026-12-08 21:12:46 I chat/server: *** 'NAME' entered and joined the game
+2026-12-08 21:12:47 I chat/all: NAME: 我在干嘛
+2026-12-08 21:12:49 I chat/server: *** 'NAME' has left the game
+2026-12-08 21:12:49 I chat/all: NAME: 水下放电: 恰
+2026-12-08 21:12:54 I chat/server: *** 'NAME' entered and joined the game
+2026-12-08 21:12:57 I chat/server: *** 'NAME' entered and joined the game
+2026-12-08 21:13:00 I chat/server: *** 'NAME' entered and joined the game
+2026-12-08 21:13:01 I chat/all: NAME: 水下放电: 快去跑蔚蓝
+2026-12-08 21:13:06 I chat/all: NAME: 很简单啊
+2026-12-08 21:13:08 I chat/server: *** 'NAME' entered and joined the game
+2026-12-08 21:13:09 I chat/server: *** 'NAME' entered and joined the game
+2026-12-08 21:13:18 I chat/all: NAME: 别人帮我跑了
+2026-12-08 21:13:18 I chat/server: *** 'NAME' has left the game
+2026-12-08 21:13:21 I chat/all: NAME: 😡
+2026-12-08 21:13:26 I chat/server: *** 'NAME' has left the game
+2026-12-08 21:13:29 I chat/server: *** 'NAME' has left the game
+2026-12-08 21:13:30 I chat/server: *** 'NAME' has left the game
+2026-12-08 21:13:30 I chat/server: *** 'NAME' entered and joined the game
+2026-12-08 21:13:31 I chat/server: *** 'NAME' entered and joined the game
+2026-12-08 21:13:32 I chat/server: *** 'NAME' entered and joined the game
+2026-12-08 21:13:34 I chat/server: *** 'NAME' entered and joined the game
+2026-12-08 21:13:34 I chat/server: *** 'NAME' has left the game
+2026-12-08 21:13:42 I chat/all: NAME: 人
+2026-12-08 21:13:53 I chat/server: *** 'NAME' entered and joined the game
+2026-12-08 21:14:07 I chat/server: *** 'NAME' entered and joined the game
+2026-12-08 21:14:10 I chat/server: *** 'NAME' has left the game
+2026-12-08 21:14:22 I chat/all: NAME: b啊
+2026-12-08 21:14:24 I chat/server: *** 'NAME' entered and joined the game
+2026-12-08 21:14:26 I chat/server: *** 'NAME' entered and joined the game
+2026-12-08 21:14:36 I chat/all: NAME: 太起舞筋脉
+2026-12-08 21:14:44 I chat/all: NAME: 饿啊
+2026-12-08 21:14:57 I chat/server: *** 'NAME' entered and joined the game
+2026-12-08 21:15:03 I chat/server: *** 'NAME' entered and joined the game
+2026-12-08 21:15:08 I chat/server: *** 'NAME' entered and joined the game
+2026-12-08 21:15:17 I chat/server: *** 'NAME' has left the game
+2026-12-08 21:15:18 I chat/all: NAME: b
+2026-12-08 21:15:20 I chat/all: NAME: bb
+2026-12-08 21:15:25 I chat/server: *** 'NAME' entered and joined the game
+2026-12-08 21:15:40 I chat/all: NAME: 蓝调时刻: 哈喽集美你在吗
+2026-12-08 21:16:00 I chat/all: NAME: 你这样怎么锤
+2026-12-08 21:16:04 I chat/server: *** 'NAME' entered and joined the game
+2026-12-08 21:16:07 I chat/all: NAME: 吃冰激凌
+2026-12-08 21:16:09 I chat/all: NAME: 想给你留DJ
+2026-12-08 21:16:09 I chat/all: NAME: BBBB
+2026-12-08 21:16:17 I chat/server: *** 'NAME' entered and joined the game
+2026-12-08 21:16:17 I chat/all: NAME: Yvemil: 救我
+2026-12-08 21:16:18 I chat/all: NAME: 哈哈哈哈哈
+2026-12-08 21:16:22 I chat/all: NAME: 太七五: 下来
+2026-12-08 21:16:24 I chat/server: *** 'NAME' entered and joined the game
+2026-12-08 21:16:25 I chat/all: NAME: Qmks夕阳: Ciallo～(∠・ω< )⌒★!
+2026-12-08 21:16:31 I chat/all: NAME: 卡
+2026-12-08 21:16:31 I chat/server: *** 'NAME' entered and joined the game
+2026-12-08 21:16:38 I chat/all: NAME: 卡卡
+2026-12-08 21:16:41 I chat/all: NAME: 好卡啊
+2026-12-08 21:16:44 I chat/server: *** 'NAME' has left the game
+2026-12-08 21:16:49 I chat/server: *** 'NAME' entered and joined the game
+2026-12-08 21:16:50 I chat/all: NAME: 一筐土豆: Ciallo～(∠・ω< )⌒★!
+2026-12-08 21:16:52 I chat/all: NAME: 输了
+2026-12-08 21:16:58 I chat/all: NAME: 赚了
+2026-12-08 21:16:58 I chat/all: NAME: 三水上清:
+2026-12-08 21:17:00 I chat/all: NAME: 救我
+2026-12-08 21:17:00 I chat/all: NAME: 赢了
+2026-12-08 21:17:02 I chat/server: *** 'NAME' entered and joined the game
+2026-12-08 21:17:03 I chat/server: *** 'NAME' entered and joined the game
+2026-12-08 21:17:05 I chat/all: NAME: 你好啊，小: Ciallo～(∠・ω< )⌒★!
+2026-12-08 21:17:07 I chat/server: *** 'NAME' entered and joined the game
+2026-12-08 21:17:07 I chat/all: NAME: 三水上清: 速度
+2026-12-08 21:17:14 I chat/server: *** 'NAME' entered and joined the game
+2026-12-08 21:17:15 I chat/all: NAME: 松花晾旧酒: Ciallo～(∠・ω< )⌒★!
+2026-12-08 21:17:15 I chat/all: NAME: 太七五:
+2026-12-08 21:17:16 I chat/all: NAME: 钩到边缘就行了
+2026-12-08 21:17:18 I chat/all: NAME: 别全死了
+2026-12-08 21:17:20 I chat/all: NAME: 家人们
+2026-12-08 21:17:22 I chat/all: NAME: 恰
+2026-12-08 21:17:23 I chat/server: *** 'NAME' has left the game
+2026-12-08 21:17:27 I chat/all: NAME: 土豆
+2026-12-08 21:17:31 I chat/all: NAME: 受不了了
+2026-12-08 21:17:32 I chat/all: NAME: 去找个控的
+2026-12-08 21:17:34 I chat/all: NAME: BBBBB
+2026-12-08 21:17:34 I chat/server: *** 'NAME' entered and joined the game
+2026-12-08 21:17:39 I chat/all: NAME: 恰不动了
+2026-12-08 21:17:42 I chat/all: NAME: 三水上清:
+2026-12-08 21:17:43 I chat/server: *** 'NAME' has left the game
+2026-12-08 21:17:43 I chat/all: NAME: 救我
+2026-12-08 21:17:44 I chat/all: NAME: 好像拉不了
+2026-12-08 21:17:51 I chat/all: NAME: 能拉到
+2026-12-08 21:17:51 I chat/server: *** 'NAME' has left the game
+2026-12-08 21:17:51 I chat/all: NAME: 额
+2026-12-08 21:17:56 I chat/all: NAME: 太起舞傻人
+2026-12-08 21:17:57 I chat/all: NAME: 对不起
+2026-12-08 21:17:57 I chat/all: NAME: 卡
+2026-12-08 21:18:00 I chat/all: NAME: 我刚才那图忘记换名字过终点了喵）
+2026-12-08 21:18:00 I chat/all: NAME: 上面视角和下面不一样的
+2026-12-08 21:18:02 I chat/all: NAME: 你有病
+2026-12-08 21:18:03 I chat/server: *** 'NAME' has left the game

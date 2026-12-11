@@ -1,0 +1,74 @@
+2026-12-08 20:37:35 I engine: running on windows-win64-amd64
+2026-12-08 20:37:35 I engine: arch is little endian
+2026-12-08 20:37:35 I engine: operating system version: Windows 10.0.22621.5415
+2026-12-08 20:37:35 I chatresp: No such command: echo.
+2026-12-08 20:37:35 I http: libcurl version 8.8.0 (compiled = 8.8.0)
+2026-12-08 20:37:38 I http: task done: https://master2.ddnet.org/ddnet/15/servers.json
+2026-12-08 20:37:38 I client: version 19.6 on win64 amd64
+2026-12-08 20:37:38 I client: git revision hash: 3cf290817959be1e
+2026-12-08 20:37:39 I http: task done: https://info.ddnet.org/info?name=MoShui
+2026-12-08 20:37:49 I client: connecting to '118.25.11.154:8313'
+2026-12-08 20:37:49 I client: connected, sending info
+2026-12-08 20:37:53 I http: task done: https://ddracenetwork.cdn.dfyun.com.cn/Chevtzo_73f4bd55a651ab78322b1a8bc9f70642f689c0a497a752501318e692c10939
+2026-12-08 20:37:54 I motd: DDraceNetwork - ddnet.org
+2026-12-08 20:37:54 I motd:            Moderate Server
+2026-12-08 20:37:54 I motd: 
+2026-12-08 20:37:54 I motd: ╭─           Cᴜʀʀᴇɴᴛ Mᴀᴘ
+2026-12-08 20:37:54 I motd: │ Map: Chevtzo
+2026-12-08 20:37:54 I motd: │ Mapper: Kosho
+2026-12-08 20:37:54 I motd: │ Difficulty: ★★★★✰ (13 Points)
+2026-12-08 20:37:54 I motd: │ Released on 2015-06-01
+2026-12-08 20:37:54 I motd: │ 19213 finishes by 15649 tees
+2026-12-08 20:37:54 I motd: │ Top Time: 14:22.48
+2026-12-08 20:37:54 I motd: │ Median Time: 01:51:37.02
+2026-12-08 20:37:54 I motd: │ Worst Time: 31:20:08.00
+2026-12-08 20:37:54 I motd: ╰───────────────────────
+2026-12-08 20:37:54 I chat/server: *** 'NAME' entered and joined the game
+2026-12-08 20:37:54 I chat/server: *** DDraceNetwork Mod. Version: 0.6, 20.3
+2026-12-08 20:37:54 I chat/server: *** please visit DDNet.org or say /info and make sure to read our /rules
+2026-12-08 20:37:54 I chat/server: *** Welcome to DDraceNetwork!
+2026-12-08 20:37:58 I chat/server: *** 'NAME' has left the game
+2026-12-08 20:38:01 I chat/all: NAME: 1
+2026-12-08 20:38:09 I chat/all: NAME: 2
+2026-12-08 20:38:17 I chatresp: No such command: toggle_scoreboard_cursor.
+2026-12-08 20:38:23 I chat/all: NAME: 你故意的
+2026-12-08 20:38:34 I chat/server: *** You are now in a solo part
+2026-12-08 20:38:36 I chat/server: *** You are now out of the solo part
+2026-12-08 20:38:50 I chat/all: NAME: 20、
+2026-12-08 20:38:50 E http: https://master3.ddnet.org/ddnet/15/servers.json failed. libcurl error (28): Operation too slow. Less than 8000 bytes/sec
+2026-12-08 20:38:51 I chat/all: NAME: 急急急
+2026-12-08 20:39:12 I chat/all: NAME: 红红火火
+2026-12-08 20:39:27 I chat/all: NAME: 日富美suki: 恰恰
+2026-12-08 20:39:27 I chat/all: NAME: 直接上，别动
+2026-12-08 20:39:33 I chat/all: NAME: 最高城:  恰
+2026-12-08 20:39:35 I chat/all: NAME: 你是哪边
+2026-12-08 20:39:36 I chat/all: NAME: 恰
+2026-12-08 20:39:48 I chat/all: NAME: 炮
+2026-12-08 20:40:12 I chat/server: *** 'NAME' has left the game (Timeout Protection used)
+2026-12-08 20:40:19 I chat/all: NAME: Dorothy丶c:
+2026-12-08 20:40:39 I client: disconnecting. reason='unknown'
+2026-12-08 20:40:39 I client: connecting to '114.66.25.213:8298'
+2026-12-08 20:40:43 I motd:               Novice Server
+2026-12-08 20:40:43 I motd: │ Map: Planet Venus
+2026-12-08 20:40:43 I motd: │ Mapper: Aoe & Knight :3
+2026-12-08 20:40:43 I motd: │ Difficulty: ★★★★★ (5 Points)
+2026-12-08 20:40:43 I motd: │ Released on 2014-07-20
+2026-12-08 20:40:43 I motd: │ 53783 finishes by 37031 tees
+2026-12-08 20:40:43 I motd: │ Top Time: 14:41.12
+2026-12-08 20:40:43 I motd: │ Median Time: 01:07:15.10
+2026-12-08 20:40:43 I motd: │ Worst Time: 23:33:30.20
+2026-12-08 20:40:43 I client: got pong from current server, latency=23ms
+2026-12-08 20:40:45 I chat/server: *** You have a jetpack gun
+2026-12-08 20:40:54 I chat/all: NAME: Narcissus:
+2026-12-08 20:41:05 I chat/all: NAME: what happen
+2026-12-08 20:41:06 I chat/server: *** You lost your jetpack gun
+2026-12-08 20:42:23 I client: connecting to '114.66.25.213:8324'
+2026-12-08 21:05:00 I chat/server: *** 'NAME' has left the game (Timeout Protection used)
+2026-12-08 21:05:01 I chat/server: *** 'NAME' would have timed out, but can use timeout protection now
+2026-12-08 21:11:45 I chat/team: NAME: 1
+2026-12-08 21:11:48 I chat/team: NAME: hello team
+2026-12-08 21:11:52 I chat/whisper: → NAME: 1
+2026-12-08 21:11:52 I chat/whisper: ← NAME: 1
+2026-12-08 21:11:56 I chat/whisper: → NAME:  1
+2026-12-08 21:11:56 I chat/whisper: ← NAME:  1
+2026-12-08 21:12:36 I chat/whisper: → NAME: 喵
