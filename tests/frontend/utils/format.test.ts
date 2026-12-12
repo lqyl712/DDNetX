@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 import {
   formatClientScore,
   formatNumber,
+  formatOnlineDuration,
   formatRank,
   formatRelativeTime,
   formatSourceLabel
@@ -28,6 +29,22 @@ describe('format 句子级文案', () => {
     expect(formatClientScore(15, 'points')).toBe('15')
     expect(formatClientScore(4892, 'time')).toBe('0:48.92')
     expect(formatClientScore(125340, 'time')).toBe('20:53.40')
+  })
+})
+
+describe('formatOnlineDuration', () => {
+  const now = dayjs('2026-10-08T12:00:00.000Z').valueOf()
+
+  it('按分钟/小时分档显示在线时长', () => {
+    expect(formatOnlineDuration(dayjs(now).subtract(10, 'second').toISOString(), now)).toBe('刚刚')
+    expect(formatOnlineDuration(dayjs(now).subtract(12, 'minute').toISOString(), now)).toBe('12 分钟')
+    expect(formatOnlineDuration(dayjs(now).subtract(83, 'minute').toISOString(), now)).toBe('1:23:00')
+  })
+
+  it('没有观测起始时间时显示占位符', () => {
+    expect(formatOnlineDuration(null)).toBe('—')
+    expect(formatOnlineDuration(undefined)).toBe('—')
+    expect(formatOnlineDuration('not-a-date')).toBe('—')
   })
 })
 

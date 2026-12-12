@@ -28,6 +28,7 @@ import {
   PresenceService,
   PresenceTracker,
   diffTransitions,
+  missThresholdFor,
   toIdentityId,
   toPlayerId
 } from '../../src-electron/services/Presence'
@@ -75,7 +76,8 @@ function server(address: string, clients: ServerInfo['clients']): ServerInfo {
     passworded: false,
     requiresLogin: false,
     playerCount: clients.length,
-    clients
+    clients,
+    clientsReported: true
   }
 }
 
@@ -118,16 +120,34 @@ function makeSettings(engine: 'legacy' | 'shadow' | 'pure' | undefined) {
   }
 }
 
-/** 一套「上线 → 保持 → 三次缺失离线 → 换服回来」的六帧数据集。 */
+/**
+ * 一套「上线 → 保持 → 连续缺失至阈值离线 → 换服回来」的数据集。
+ *
+ * 缺失帧写成「server-a 报了空列表」而不是「一台服务器都没有」：
+ * 后者等于「这一帧什么都没看见」，只能判 unknown；
+ * 「server-a 报了空」才是「看过了，人不在上面」——那才该判 offline。
+ *
+ * 缺失帧数**按实际去抖阈值生成**，不写死：窗口 180s、5s 刷新 → 阈值 36，
+ * 写死 3 轮根本跨不过阈值，这条用例会永远停在 online 而失去意义。
+ */
+const SCENARIO_THRESHOLD = missThresholdFor(5000)
+
+/** 总帧数 = 2 帧在线 + 阈值帧缺失 + 1 帧离线稳态 + 1 帧换服回来。 */
+const SCENARIO_ROUNDS = SCENARIO_THRESHOLD + 4
+
 function scenarioRounds(): ServerInfo[][] {
-  return [
+  const rounds: ServerInfo[][] = [
     [server('server-a', [client('Alice', 'AAA')])],
-    [server('server-a', [client('Alice', 'AAA')])],
-    [],
-    [],
-    [],
-    [server('server-b', [client('Alice', 'AAA')])]
+    [server('server-a', [client('Alice', 'AAA')])]
   ]
+  // 连续缺失：第 1 轮起累计 miss，达阈值那一轮转 offline。
+  for (let index = 0; index < SCENARIO_THRESHOLD; index += 1) {
+    rounds.push([server('server-a', [])])
+  }
+  // 再补一帧缺失：offline 需要「下一帧」才会被快照观察到。
+  rounds.push([server('server-a', [])])
+  rounds.push([server('server-b', [client('Alice', 'AAA')])])
+  return rounds
 }
 
 interface RunResult {
@@ -143,13 +163,25 @@ async function runScenario(engine: 'legacy' | 'shadow' | 'pure' | undefined): Pr
   try {
     seedWatchPlayer(database, 1, 'Alice', 'AAA')
     const rounds = scenarioRounds()
-    const getServers = vi.fn(async () => ({
-      servers: rounds.shift() ?? [],
-      total: 1,
-      updatedAt: T0,
-      source: 'official' as const,
-      complete: true
-    }))
+    // 覆盖范围必须显式给：reportedKeys 是「这一帧看过的服务器」，
+    // 缺了它 Presence 会按「覆盖不足」处理（最保守），三态序列就不再是既有语义。
+    let lastServers: ServerInfo[] = []
+    const getServers = vi.fn(async () => {
+      const next = rounds.shift()
+      if (next !== undefined) {
+        lastServers = next
+      }
+      const reportedKeys = lastServers.map((entry) => entry.address)
+      return {
+        servers: lastServers,
+        total: lastServers.length,
+        updatedAt: T0,
+        source: 'official' as const,
+        complete: true,
+        reportedKeys,
+        reportedCount: reportedKeys.length
+      }
+    })
     const history = { record: vi.fn() }
     const notifications = { create: vi.fn() }
     const service = new PresenceService(
@@ -162,7 +194,7 @@ async function runScenario(engine: 'legacy' | 'shadow' | 'pure' | undefined): Pr
     )
 
     const snapshots: RunResult['snapshots'] = []
-    for (let round = 0; round < 6; round += 1) {
+    for (let round = 0; round < SCENARIO_ROUNDS; round += 1) {
       const snapshot = await service.refresh()
       const entry = snapshot.watched[0]
       snapshots.push({
@@ -198,16 +230,21 @@ describe('presence 接线：legacy 模式行为零变化', () => {
 
   it('legacy 模式下的状态序列符合既有语义（在线 → 离线 → 换服上线）', async () => {
     const result = await runScenario('legacy')
+    // 期望序列按阈值推导，不写死轮数：
+    //   前 SCENARIO_THRESHOLD+1 帧仍 online（2 帧在线 + 阈值-1 帧去抖期内），
+    //   下一帧达阈值转 offline，再下一帧保持 offline，最后一帧换服回来变 online。
     expect(result.snapshots.map((entry) => entry.state)).toEqual([
-      'online',
-      'online',
-      'online',
-      'online',
+      ...Array(SCENARIO_THRESHOLD + 1).fill('online'),
+      'offline',
       'offline',
       'online'
     ])
+    // 历史类型：
+    //   ① 首轮观测到 Alice 在线 → 会话新开 → online（好友动态要有内容）；
+    //   ② 达阈值 → offline；
+    //   ③ 换服回来 → online（从 offline 回到 online 就是一次新的在线周期）。
     const historyTypes = result.historyCalls.map((call) => (call[0] as { type: string }).type)
-    expect(historyTypes).toEqual(['offline', 'online'])
+    expect(historyTypes).toEqual(['online', 'offline', 'online'])
     const notificationTypes = result.notificationsCalls.map(
       (call) => (call[0] as { type: string }).type
     )
@@ -222,7 +259,7 @@ describe('presence 接线：shadow 模式只旁路对比', () => {
 
     const shadow = await runScenario('shadow')
 
-    expect(reduceMock).toHaveBeenCalledTimes(6)
+    expect(reduceMock).toHaveBeenCalledTimes(SCENARIO_ROUNDS)
     expect(shadow.snapshots).toEqual(baseline.snapshots)
     expect(shadow.historyCalls).toEqual(baseline.historyCalls)
     expect(shadow.notificationsCalls).toEqual(baseline.notificationsCalls)
@@ -230,12 +267,17 @@ describe('presence 接线：shadow 模式只旁路对比', () => {
 
   it('shadow 模式下 reducePresence 收到的是 legacy 同款 missThreshold', async () => {
     await runScenario('shadow')
-    // presenceRefreshSeconds = 5 → missThresholdFor(5000) = 3，两个引擎必须同阈值才可比。
+    // presenceRefreshSeconds = 5 → missThresholdFor(5000) = 36（窗口 180s，180000/5000=36）。
+    // 断言的是「两个引擎拿到**同一个**阈值」，数值本身随窗口推导，不是写死的常量。
+    const expected = missThresholdFor(5000)
+    expect(expected).toBe(36)
     for (const call of reduceMock.mock.calls) {
-      expect(call[3]).toBe(3)
+      expect(call[3]).toBe(expected)
     }
     // 版本号严格单调（逻辑时钟，从 1 起）。
-    expect(reduceMock.mock.calls.map((call) => call[2].version)).toEqual([1, 2, 3, 4, 5, 6])
+    expect(reduceMock.mock.calls.map((call) => call[2].version)).toEqual(
+      Array.from({ length: SCENARIO_ROUNDS }, (_, index) => index + 1)
+    )
     // 身份标识走 legacy-watch-<playerId>。
     expect(reduceMock.mock.calls[0][1]).toEqual([
       { identityId: 'legacy-watch-1', name: 'Alice', clan: 'AAA', serverKey: 'server-a' }
@@ -249,7 +291,7 @@ describe('presence 接线：pure 模式由新引擎驱动', () => {
     reduceMock.mockClear()
     const pure = await runScenario('pure')
 
-    expect(reduceMock).toHaveBeenCalledTimes(6)
+    expect(reduceMock).toHaveBeenCalledTimes(SCENARIO_ROUNDS)
     expect(pure.snapshots.map((entry) => entry.state)).toEqual(
       legacy.snapshots.map((entry) => entry.state)
     )
@@ -323,8 +365,13 @@ describe('presence 接线：pure 模式由新引擎驱动', () => {
       )
 
       // 第一轮正常跑真实现（建立基线）。
+      // 注意：基线轮**会**写一条 online 历史（会话新开 → 好友动态要有内容），
+      // 但不应产生任何**状态转移**相关的历史。这里只断言后者。
       await service.refresh()
-      expect(history.record).not.toHaveBeenCalled()
+      expect(history.record).not.toHaveBeenCalledWith(
+        expect.objectContaining({ type: 'offline' })
+      )
+      history.record.mockClear()
 
       // 第二轮用「伪造的 offline 转移」替换引擎输出：legacy 这一轮本来什么都不产出。
       reduceMock.mockImplementationOnce(

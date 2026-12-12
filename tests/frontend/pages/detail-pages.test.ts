@@ -1,4 +1,4 @@
-import type { MapDetail, PlayerDetail } from '@shared/contracts'
+import type { MapDetail, PlayerDetail, PresenceSnapshot } from '@shared/contracts'
 import { mount } from '@vue/test-utils'
 import { createPinia, setActivePinia, type Pinia } from 'pinia'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -6,6 +6,7 @@ import type { Component } from 'vue'
 import { createMemoryHistory, createRouter } from 'vue-router'
 import MapDetailPage from '@/pages/MapDetailPage.vue'
 import PlayerDetailPage from '@/pages/PlayerDetailPage.vue'
+import { useDataStore } from '@/stores/data'
 import { writeCache } from '@/utils/cache'
 import i18n from '@/i18n'
 
@@ -92,6 +93,86 @@ describe('PlayerDetailPage', () => {
     // 最近完成表：仍保留可拖拽 colgroup
     expect(wrapper.findAll('.col-resize-handle').length).toBeGreaterThanOrEqual(4)
     expect(wrapper.findAll('colgroup col')[0]?.attributes('style')).toContain('width: 320px')
+  })
+
+  it('shows the server and map the player is currently on', async () => {
+    const data = useDataStore()
+    data.presence = {
+      watched: [
+        {
+          playerId: 1,
+          name: 'Alice',
+          clan: '',
+          state: 'online',
+          matches: [
+            {
+              name: 'Alice',
+              clan: '',
+              serverAddress: 'server:DDNet GER',
+              serverName: 'DDNet GER',
+              serverLocation: 'GER',
+              map: 'Kobra',
+              gameType: 'DDNet',
+              score: 10,
+              team: 0,
+              afk: false,
+              skin: { name: 'default' }
+            }
+          ],
+          lastSeenAt: null,
+          lastChangedAt: '2026-10-08T10:00:00.000Z'
+        }
+      ],
+      self: null,
+      selfServer: null,
+      updatedAt: '2026-10-08T10:00:00.000Z',
+      source: 'official',
+      complete: true
+    }
+
+    const wrapper = await mountWithRoute('/players/:name', '/players/Alice', PlayerDetailPage)
+
+    const card = wrapper.find('[data-testid="player-current-status"]')
+    expect(card.exists()).toBe(true)
+    expect(card.text()).toContain('正在游戏')
+    // 服务器名与地图名必须是两个独立元素（用户明确要求拆开）。
+    expect(wrapper.find('[data-testid="player-current-server"]').text()).toContain('DDNet GER')
+    const mapLink = wrapper.find('[data-testid="player-current-map"]')
+    expect(mapLink.text()).toContain('Kobra')
+    expect(mapLink.attributes('href')).toBe('/maps/Kobra')
+    expect(card.text()).toContain('加入服务器')
+  })
+
+  it('renders "未观测到" instead of "已离线" for an incomplete snapshot', async () => {
+    const data = useDataStore()
+    const snapshot: PresenceSnapshot = {
+      watched: [
+        {
+          playerId: 1,
+          name: 'Alice',
+          clan: '',
+          state: 'offline',
+          matches: [],
+          lastSeenAt: '2026-10-07T10:00:00.000Z',
+          lastChangedAt: null
+        }
+      ],
+      self: null,
+      selfServer: null,
+      updatedAt: '2026-10-08T10:00:00.000Z',
+      source: 'official',
+      complete: false
+    }
+    data.presence = snapshot
+
+    const wrapper = await mountWithRoute('/players/:name', '/players/Alice', PlayerDetailPage)
+    const card = wrapper.find('[data-testid="player-current-status"]')
+    expect(card.exists()).toBe(true)
+    expect(card.text()).toContain('未观测到')
+    expect(card.text()).not.toContain('已离线')
+    expect(card.text()).toContain(
+      'DDNet 没有推送接口，服务器列表可能是几十秒前的快照，未观测到不等于离线'
+    )
   })
 })
 

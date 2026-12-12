@@ -19,6 +19,7 @@ import {
   detectRename,
   hasStrongRenameSignal,
   isBlacklisted,
+  missThresholdFor,
   sameSkin
 } from '../../src-electron/services/Presence'
 
@@ -43,7 +44,8 @@ function server(address: string, clients: ServerInfo['clients']): ServerInfo {
     passworded: false,
     requiresLogin: false,
     playerCount: clients.length,
-    clients
+    clients,
+    clientsReported: true
   }
 }
 
@@ -102,17 +104,44 @@ function makeSettings(overrides: Record<string, unknown> = {}) {
   }
 }
 
-/** 造一个「按轮次返回固定服务器列表」的 api mock。 */
+/**
+ * 造一个「按轮次返回固定服务器列表」的 api mock。
+ *
+ * 覆盖范围（reportedKeys）**始终**取自本轮返回的服务器地址：
+ * 这些用例验证的是「覆盖到/没覆盖到」，而不是「数据源有没有报 clients」。
+ * 不显式给 reportedKeys 时 Presence 会按「覆盖不足」处理（最保守）。
+ *
+ * 队列耗尽后**重复最后一轮**，而不是返回空列表：
+ * 去抖窗口 180s 后达阈值需要 36 次缺失，用例不可能逐轮写 36 遍；
+ * 回落空列表会把场景从「server-x 报了空」变成「什么都没看」，改变被测语义。
+ */
 function makeApi(rounds: ServerInfo[][], complete: boolean | boolean[] = true) {
   const flags = Array.isArray(complete) ? [...complete] : null
+  let lastServers: ServerInfo[] = []
+  let lastFlag = true
   return {
-    getServers: vi.fn(async () => ({
-      servers: rounds.shift() ?? [],
-      total: 1,
-      updatedAt: T0,
-      source: 'official' as const,
-      complete: flags ? (flags.shift() ?? true) : (complete as boolean)
-    }))
+    getServers: vi.fn(async () => {
+      const next = rounds.shift()
+      if (next !== undefined) {
+        lastServers = next
+      }
+      const flag = flags ? flags.shift() : undefined
+      if (flag !== undefined) {
+        lastFlag = flag
+      } else if (!flags && typeof complete === 'boolean') {
+        lastFlag = complete
+      }
+      const reportedKeys = lastServers.map((entry) => entry.address)
+      return {
+        servers: lastServers,
+        total: lastServers.length,
+        updatedAt: T0,
+        source: 'official' as const,
+        complete: lastFlag,
+        reportedKeys,
+        reportedCount: reportedKeys.length
+      }
+    })
   }
 }
 
@@ -157,16 +186,20 @@ describe('complete 字段驱动三态（假离线护栏）', () => {
     const { service, history, notifications } = makeService(api, database, [watchPlayer(1, 'Alice', 'AAA')])
 
     await service.refresh()
+    // presenceRefreshSeconds=5 → missThresholdFor(5000)=36（窗口 180s，180000/5000=36）。
+    // 按实际阈值循环，不写死轮数：断言「前 threshold-1 轮仍 online、第 threshold 轮起 unknown」。
+    const threshold = missThresholdFor(5000)
+    expect(threshold).toBe(36)
     const seen: string[] = []
-    for (let round = 0; round < 4; round += 1) {
+    for (let round = 0; round < threshold + 1; round += 1) {
       const snapshot = await service.refresh()
       seen.push(snapshot.watched[0].state)
       expect(snapshot.complete).toBe(false)
     }
 
-    // presenceRefreshSeconds=5 → missThresholdFor(5000)=3，因此前两轮仍是 online（去抖），
-    // 第三轮起转 unknown —— 关键断言是**全程没有 offline**。
-    expect(seen).toEqual(['online', 'online', 'unknown', 'unknown'])
+    // 关键断言是**全程没有 offline**：去抖期内保持 online，达阈值后转 unknown。
+    expect(seen.slice(0, threshold - 1)).toEqual(Array(threshold - 1).fill('online'))
+    expect(seen.slice(threshold - 1)).toEqual(['unknown', 'unknown'])
     expect(history.record).not.toHaveBeenCalledWith(expect.objectContaining({ type: 'offline' }))
     expect(notifications.create).not.toHaveBeenCalledWith(
       expect.objectContaining({ type: 'presence-offline' })
@@ -177,24 +210,62 @@ describe('complete 字段驱动三态（假离线护栏）', () => {
   it('complete 从 false 翻回 true 后才收敛出 offline', async () => {
     const database = new AppDatabase(':memory:')
     seedWatchPlayer(database, 1, 'Alice', 'AAA')
-    const api = makeApi(
-      [
-        [server('server-a', [client('Alice', 'AAA')])],
-        [server('server-x', [])],
-        [server('server-x', [])],
-        [server('server-x', [])],
-        [server('server-x', [])]
-      ],
-      [true, false, false, false, true]
-    )
+
+    // 用阶段驱动的 fake：前 threshold 轮是「分片且不含 server-a」的稳态，
+    // 之后切到「complete=true 且覆盖 server-a」的收敛态。
+    // 不能用固定队列：窗口 180s → 稳态需要 36 轮，逐轮写进数组不现实。
+    const threshold = missThresholdFor(5000)
+    let calls = 0
+    const api = {
+      getServers: vi.fn(async () => {
+        calls += 1
+        // 第 1 轮：建立「Alice 在 server-a」的基线。
+        if (calls === 1) {
+          return {
+            servers: [server('server-a', [client('Alice', 'AAA')])],
+            total: 1,
+            updatedAt: T0,
+            source: 'official' as const,
+            complete: true,
+            reportedKeys: ['server-a'],
+            reportedCount: 1
+          }
+        }
+        // 分片稳态：分页不完整，且覆盖集合不含 server-a → 只能 unknown。
+        if (calls <= threshold + 1) {
+          return {
+            servers: [server('server-x', [])],
+            total: 1,
+            updatedAt: T0,
+            source: 'official' as const,
+            complete: false,
+            reportedKeys: ['server-x'],
+            reportedCount: 1
+          }
+        }
+        // 收敛态：complete=true 且确实覆盖 server-a（看过了，人不在）→ offline。
+        return {
+          servers: [server('server-a', [])],
+          total: 1,
+          updatedAt: T0,
+          source: 'official' as const,
+          complete: true,
+          reportedKeys: ['server-a'],
+          reportedCount: 1
+        }
+      })
+    }
     const { service, history } = makeService(api, database, [watchPlayer(1, 'Alice', 'AAA')])
 
+    // 基线 + threshold 轮分片稳态：全程不得出现 offline。
     await service.refresh()
-    for (let round = 0; round < 3; round += 1) {
-      await service.refresh()
+    for (let round = 0; round < threshold; round += 1) {
+      const snapshot = await service.refresh()
+      expect(snapshot.watched[0].state).not.toBe('offline')
     }
     expect(history.record).not.toHaveBeenCalledWith(expect.objectContaining({ type: 'offline' }))
 
+    // 收敛轮：complete=true 且覆盖集合含 server-a → 收敛为 offline。
     const converged = await service.refresh()
     expect(converged.complete).toBe(true)
     expect(converged.watched[0].state).toBe('offline')
@@ -207,15 +278,20 @@ describe('complete 字段驱动三态（假离线护栏）', () => {
     seedWatchPlayer(database, 1, 'Alice', 'AAA')
     const api = makeApi([
       [server('server-a', [client('Alice', 'AAA')])],
-      [],
-      [],
-      []
+      // 「server-a 报了空列表」= 看过且不在；「一台服都没有」= 什么都没看（unknown）。
+      [server('server-a', [])],
+      [server('server-a', [])],
+      [server('server-a', [])]
     ])
     const { service, history } = makeService(api, database, [watchPlayer(1, 'Alice', 'AAA')])
 
+    // 窗口 180s → 需 36 次连续缺失（180000/5000）。首轮建基线，之后补足阈值轮数。
+    const threshold = missThresholdFor(5000)
+    expect(threshold).toBe(36)
     await service.refresh()
-    await service.refresh()
-    await service.refresh()
+    for (let round = 0; round < threshold; round += 1) {
+      await service.refresh()
+    }
     const snapshot = await service.refresh()
 
     expect(snapshot.complete).toBe(true)
@@ -242,8 +318,10 @@ describe('complete 字段驱动三态（假离线护栏）', () => {
     }
     const { service, history } = makeService(api, database, [watchPlayer(1, 'Alice', 'AAA')])
 
+    // 窗口 180s → 需 36 次连续缺失才可能判离线；轮数必须够，否则测不到边界。
+    const threshold = missThresholdFor(5000)
     await service.refresh()
-    for (let index = 0; index < 4; index += 1) {
+    for (let index = 0; index < threshold + 1; index += 1) {
       await service.refresh()
     }
     expect(history.record).not.toHaveBeenCalledWith(expect.objectContaining({ type: 'offline' }))

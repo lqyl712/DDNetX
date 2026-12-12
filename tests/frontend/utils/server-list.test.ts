@@ -17,6 +17,7 @@ function makeServer(overrides: Partial<ServerInfo> & { name: string }): ServerIn
     requiresLogin: false,
     playerCount: 0,
     clients: [],
+    clientsReported: true,
     ...overrides
   }
 }

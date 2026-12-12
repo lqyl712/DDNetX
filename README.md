@@ -1,3 +1,5 @@
+<div align="center">
+
 # 🚀 DDNetX
 
 **一款专为 DDNet 打造的现代化桌面伴侣应用**
@@ -12,12 +14,10 @@
 
 [下载最新版本](../../releases) · [反馈问题](../../issues) · [查看文档](#)
 
-
 <div align="center">
   <img src="images/readmeimg1.png" width="48%" />
   <img src="images/readmeimg2.png" width="48%" />
 </div>
-
 ## ✨ 核心特性
 
 - 👥 **玩家关注**：自动读取 DDNet `settings_ddnet.cfg`，识别当前玩家与 `add_friend` 列表。支持独立关注列表与跟随配置模式，写回配置自动备份。
@@ -49,6 +49,15 @@ DDNetX 采用现代 Electron 架构，严格保障主进程与渲染进程的安
 
 - **`DDNetX-<version>-x64-setup.exe`**：**推荐**。标准安装包，包含桌面快捷方式，支持自动更新。
 - **`DDNetX-<version>-x64-portable.exe`**：便携版，无需安装，即点即用。
+
+## 💬 社区交流
+
+遇到问题、想反馈 Bug 或者寻找一起玩的朋友，欢迎加入 QQ 交流群：
+
+<div align="center">
+  <img src="./images/readmeimg3.png" width=250 alt="QQ群二维码" />
+</div>
+
 
 ## 💻 开发指南
 
@@ -113,7 +122,7 @@ npm run electron:build
 ## ⚖️ 免责声明与致谢
 
 - **DDNetX 不是 DDNet 官方客户端**，也不修改游戏。应用仅使用公开接口和用户本地配置。DDNet 商标和数据归其各自权利人所有。
-- 感谢  **TeeworldsCN** 为架构和数据处理提供的参考；相关代码复用时已保留原项目许可证和版权说明。
+- 感谢 **TeeworldsCN** 为架构和数据处理提供的参考；相关代码复用时已保留原项目许可证和版权说明。
 
 ## 📄 许可证
 

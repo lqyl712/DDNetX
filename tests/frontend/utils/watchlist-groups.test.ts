@@ -201,6 +201,44 @@ describe('buildWatchlistRows', () => {
     expect(rows[0]).toMatchObject({ kind: 'group', tone: 'unknown', title: '状态未知——1' })
   })
 
+  it('gives starred online players their server, map and onlineSince', () => {
+    // 星标行曾经把 serverName 写死为 ''，在线星标好友看不出在哪——回归用例。
+    const rows = buildWatchlistRows(
+      [player(1, 'Star A', true, '队友')],
+      presence([{ name: 'Star A', state: 'online', server: 'S1' }])
+    )
+
+    const starRow = rows.find((row) => row.kind === 'player')
+    expect(starRow).toMatchObject({
+      kind: 'player',
+      serverName: 'S1',
+      mapName: 'Test',
+      state: 'online'
+    })
+  })
+
+  it('fills the server group subtitle with the group map name', () => {
+    const rows = buildWatchlistRows(
+      [player(1, 'A'), player(2, 'B')],
+      presence([
+        { name: 'A', state: 'online', server: 'S1' },
+        { name: 'B', state: 'online', server: 'S1' }
+      ])
+    )
+
+    const serverGroup = rows.find((row) => row.kind === 'group' && row.tone === 'server')
+    expect(serverGroup).toMatchObject({ title: 'S1', subtitle: 'Test' })
+  })
+
+  it('carries onlineSince from lastChangedAt on player rows', () => {
+    const snapshot = presence([{ name: 'A', state: 'online', server: 'S1' }])
+    snapshot.watched[0]!.lastChangedAt = '2026-10-08T10:00:00.000Z'
+
+    const rows = buildWatchlistRows([player(1, 'A')], snapshot)
+    const playerRow = rows.find((row) => row.kind === 'player')
+    expect(playerRow).toMatchObject({ onlineSince: '2026-10-08T10:00:00.000Z' })
+  })
+
   it('uses the default star group label for an empty group name', () => {
     const rows = buildWatchlistRows(
       [player(1, 'Star', true, '')],

@@ -66,7 +66,10 @@ function buildService() {
     { appDataDir: ddnetDir, useProcessProbe: false },
     chatLog,
     paths,
-    makeSettings() as never
+    makeSettings() as never,
+    // history 是必填依赖；本文件测的是「日志行 → chat_messages」，
+    // 历史落库由 game-log-events.test.ts 单独覆盖。
+    { record: vi.fn(() => ({ id: 1 })) } as never
   )
 }
 

@@ -176,7 +176,19 @@ describe('presence-engine 判定表', () => {
     }
   })
 
-  it('6. complete=false 但上次 server 在 coveredKeys 内 + miss 达阈值 → 计数照走但不判 offline', () => {
+  /**
+   * 本条用例的语义在本轮**被修正**（与 legacy 的 coveredKeys 口径对齐）。
+   *
+   * 旧断言：「complete=false 时即使 coveredKeys 含 s1，达阈值也只判 unknown」。
+   * 那个断言把 offline 硬绑在 complete 上，丢弃了 coveredKeys 提供的**正面证据**：
+   * complete=false 只表示「分页/过滤导致这一帧没取全」，不表示这些服务器没被看过。
+   * 当 coveredKeys 明确含 s1 时，那台服的 clients 这一帧确实被看到了，
+   * 玩家不在里面 → offline 是有证据的结论；判 unknown 属于系统性少报离线。
+   *
+   * 新语义：`meta.complete || observed` 都能支撑 offline，observed = 该 server 在 coveredKeys 里。
+   * 缺 coveredKeys（覆盖范围未知）时行为完全不变 —— 见用例 5 与不变式 1。
+   */
+  it('6. complete=false 但上次 server 在 coveredKeys 内 + miss 达阈值 → 判 offline（正面证据）', () => {
     const online = reduce(EMPTY_STATE, [obs('a', 's1')], full(1)).state
     const shardMeta = shard(2, ['s1', 's2'])
 
@@ -184,16 +196,35 @@ describe('presence-engine 判定表', () => {
     expect(missOne.transitions).toEqual([])
     expect(itemOf(missOne.state, 'a')).toMatchObject({ phase: 'online', missCount: 1 })
 
-    // 阈值 2 到达：missCount 继续累加，但 complete=false 不产出 offline
+    // 阈值 2 到达：s1 明确被观测过且玩家不在其中 → offline
     const missTwo = reduce(missOne.state, [obs('a', null)], shard(3, ['s1', 's2']))
-    expect(missTwo.transitions.map((transition) => transition.type)).not.toContain('offline')
-    expect(typesOf(missTwo.transitions)).toEqual(['unknown:a'])
-    expect(itemOf(missTwo.state, 'a')).toMatchObject({ phase: 'unknown', missCount: 2 })
+    expect(typesOf(missTwo.transitions)).toEqual(['offline:a'])
+    expect(missTwo.transitions[0]).toMatchObject({ fromPhase: 'online', toPhase: 'offline' })
+    expect(phaseOf(missTwo.state, 'a')).toBe('offline')
 
-    // 继续缺失：unknown 保持，只累加计数
+    // 已确认离线后继续缺失：保持幂等，不再产出转移
     const missThree = reduce(missTwo.state, [obs('a', null)], shard(4, ['s1']))
     expect(missThree.transitions).toEqual([])
-    expect(itemOf(missThree.state, 'a')).toMatchObject({ phase: 'unknown', missCount: 3 })
+    expect(phaseOf(missThree.state, 'a')).toBe('offline')
+  })
+
+  it('6b. complete=false 且 coveredKeys 不含该 server → 达阈值只判 unknown', () => {
+    const online = reduce(EMPTY_STATE, [obs('a', 's1')], full(1)).state
+
+    // 第一轮：s1 不在 coveredKeys 里 → 立刻落 unknown（与用例 5 同一路径），不等阈值。
+    // missCount 保持 0：这一帧根本没看那台服，「缺失计数」没有意义。
+    const missOne = reduce(online, [obs('a', null)], shard(2, ['s9', 's10']))
+    expect(typesOf(missOne.transitions)).toEqual(['unknown:a'])
+    expect(itemOf(missOne.state, 'a')).toMatchObject({ phase: 'unknown', missCount: 0 })
+
+    // 继续缺失：仍是没看过，保持 unknown，不产出转移、计数也不动。
+    const missTwo = reduce(missOne.state, [obs('a', null)], shard(3, ['s9', 's10']))
+    expect(missTwo.transitions).toEqual([])
+    expect(itemOf(missTwo.state, 'a')).toMatchObject({ phase: 'unknown', missCount: 0 })
+
+    const missThree = reduce(missTwo.state, [obs('a', null)], shard(4, ['s9']))
+    expect(missThree.transitions).toEqual([])
+    expect(itemOf(missThree.state, 'a')).toMatchObject({ phase: 'unknown', missCount: 0 })
 
     // 拿到全量快照才收敛为 offline
     const converged = reduce(missThree.state, [obs('a', null)], full(5))
@@ -353,23 +384,52 @@ describe('presence-engine 判定表', () => {
 // ---------------------------------------------------------------- B. 不变式
 
 describe('presence-engine 不变式', () => {
-  it('不变式 1：complete=false 的任何组合都不产出 offline', () => {
+  /**
+   * ⚠️ 不变式 1 在本轮被**重新表述**（不是放宽）。
+   *
+   * 旧表述：「complete=false 的任何组合都不产出 offline」。
+   * 那条表述把 offline 硬绑在 complete 上，与 legacy 的判定表冲突（见用例 6）。
+   *
+   * 新表述（与 legacy 逐行一致）：
+   *   offline 当且仅当「该 server 被明确观测到（在 coveredKeys 里）或分页完整」，
+   *   且不得被覆盖集合明确排除。
+   * 因此 `complete=false` 本身不再是免死金牌，但「没看过这台服」仍然是：
+   * 下面按覆盖形态分别断言，而不是笼统地禁止 offline。
+   */
+  it('不变式 1：offline 只可能来自「分页完整」或「该 server 被明确覆盖」', () => {
     const thresholds = [1, 2, 3, 5]
-    const coverageShapes: SnapshotMeta[] = [
-      shard(2),
-      shard(2, []),
-      shard(2, ['s1']),
-      shard(2, ['s1', 's2']),
-      shard(2, ['other'])
+
+    /** 覆盖形态 → 是否允许产出 offline（该 server 被看过，或有全量视图）。 */
+    const coverageShapes: Array<{ meta: SnapshotMeta; allowsOffline: boolean }> = [
+      // 覆盖范围未知：一律不允许（与旧行为一致，最保守）。
+      { meta: shard(2), allowsOffline: false },
+      { meta: shard(2, []), allowsOffline: false },
+      // 明确不含 s1：这一帧根本没看它，没有任何证据。
+      { meta: shard(2, ['other']), allowsOffline: false },
+      // 明确含 s1：看过且不在 → 允许。
+      { meta: shard(2, ['s1']), allowsOffline: true },
+      { meta: shard(2, ['s1', 's2']), allowsOffline: true }
     ]
 
     for (const threshold of thresholds) {
-      for (const meta of coverageShapes) {
+      for (const { meta, allowsOffline } of coverageShapes) {
         let state = reduce(EMPTY_STATE, [obs('a', 's1')], full(1)).state
+        let sawOffline = false
         for (let round = 0; round < 8; round += 1) {
           const step = reduce(state, [obs('a', null)], { ...meta, version: 2 + round }, threshold)
-          expect(step.transitions.map((transition) => transition.type)).not.toContain('offline')
+          const hasOffline = step.transitions.some((transition) => transition.type === 'offline')
+          if (!allowsOffline) {
+            // 没看过这台服 → 无论多少轮、阈值多低，都绝不能产出 offline。
+            expect(hasOffline).toBe(false)
+            expect(phaseOf(step.state, 'a')).not.toBe('offline')
+          }
+          sawOffline = sawOffline || hasOffline
           state = step.state
+        }
+        if (allowsOffline) {
+          // 看过且连续缺失达阈值 → 必须真的收敛出 offline（否则就是少报）。
+          expect(sawOffline).toBe(true)
+          expect(phaseOf(state, 'a')).toBe('offline')
         }
       }
     }

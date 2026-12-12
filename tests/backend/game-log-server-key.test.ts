@@ -56,7 +56,9 @@ function buildService(): GameLogService {
     { appDataDir: ddnetDir, useProcessProbe: false },
     chatLog,
     paths,
-    makeSettings() as never
+    makeSettings() as never,
+    // history 是必填依赖；本文件只测 serverKey 归属，不关心历史内容。
+    { record: vi.fn(() => ({ id: 1 })) } as never
   )
 }
 

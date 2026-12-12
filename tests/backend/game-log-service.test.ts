@@ -21,6 +21,16 @@ let db: AppDatabase
 let chatLog: ChatLogService
 let service: GameLogService | null = null
 
+/**
+ * 最小 HistoryService 替身。
+ *
+ * GameLogService 把 history 声明成**必填**依赖（防止漏传时静默不落库），
+ * 所以夹具必须显式给一个。本文件只测接线与状态机，不关心历史内容。
+ */
+function makeHistory() {
+  return { record: vi.fn(() => ({ id: 1 })) }
+}
+
 function makeSettings(configPath: string | null = null) {
   return {
     get: () => ({
@@ -68,7 +78,8 @@ describe('GameLogService 接线', () => {
       { appDataDir: ddnetDir, useProcessProbe: false },
       chatLog,
       makePaths(path.join(tmp, 'userdata')),
-      makeSettings() as never
+      makeSettings() as never,
+      makeHistory() as never
     )
     service.attach()
 
@@ -83,7 +94,8 @@ describe('GameLogService 接线', () => {
       { appDataDir: ddnetDir, useProcessProbe: false },
       chatLog,
       makePaths(path.join(tmp, 'userdata')),
-      makeSettings() as never
+      makeSettings() as never,
+      makeHistory() as never
     )
     service.attach()
 
@@ -102,7 +114,8 @@ describe('GameLogService 接线', () => {
       { appDataDir: ddnetDir, useProcessProbe: false },
       chatLog,
       makePaths(path.join(tmp, 'userdata')),
-      makeSettings() as never
+      makeSettings() as never,
+      makeHistory() as never
     )
     service.attach()
     expect(service.status().tailing).toBe(true)
@@ -116,7 +129,8 @@ describe('GameLogService 接线', () => {
       { appDataDir: ddnetDir, useProcessProbe: false },
       chatLog,
       makePaths(path.join(tmp, 'userdata')),
-      makeSettings() as never
+      makeSettings() as never,
+      makeHistory() as never
     )
     const { stats } = service.status()
     expect(stats.lines).toBe(0)
@@ -130,7 +144,8 @@ describe('GameLogService 接线', () => {
       { appDataDir: ddnetDir, useProcessProbe: false },
       chatLog,
       makePaths(path.join(tmp, 'userdata')),
-      makeSettings() as never
+      makeSettings() as never,
+      makeHistory() as never
     )
     expect(() => {
       service!.stop()
@@ -151,7 +166,8 @@ describe('GameLogService 从 cfg 读取 logfile 路径', () => {
       { appDataDir: ddnetDir, useProcessProbe: false },
       chatLog,
       makePaths(path.join(tmp, 'userdata')),
-      makeSettings(cfgPath) as never
+      makeSettings(cfgPath) as never,
+      makeHistory() as never
     )
     service.attach()
 

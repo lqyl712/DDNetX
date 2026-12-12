@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it } from 'vitest'
+import { CACHE_SCHEMA_VERSION, readCache } from '@/utils/cache'
 import {
   isAppSettings,
   isBootstrapData,
@@ -127,7 +128,11 @@ describe('isServerQueryResult', () => {
     total: 1,
     updatedAt: '2026-10-08T00:00:00.000Z',
     source: 'official',
-    complete: true
+    complete: true,
+    // reportedKeys / reportedCount 是契约必填（判定「哪些服的玩家列表这一帧可信」），
+    // 夹具必须带上，否则「合格对象」用例会被新校验判 false。
+    reportedKeys: ['1.1.1.1:8303'],
+    reportedCount: 1
   }
 
   it('accepts a well-formed server list', () => {
@@ -144,6 +149,31 @@ describe('isServerQueryResult', () => {
     // data.ts 会直接读 cachedServers?.servers 当数组使用。
     expect(isServerQueryResult({ ...result, servers: {} })).toBe(false)
     expect(isServerQueryResult({ ...result, servers: [{}] })).toBe(false)
+  })
+
+  it('rejects a payload without the coverage fields', () => {
+    // reportedKeys / reportedCount 是判定「哪些服的玩家列表这一帧可信」的唯一依据，
+    // 契约必填。旧缓存缺它们时守卫必须丢弃缓存，而不是放行半成品让下游去猜。
+    const { reportedKeys: _keys, ...withoutKeys } = result
+    expect(isServerQueryResult(withoutKeys)).toBe(false)
+
+    const { reportedCount: _count, ...withoutCount } = result
+    expect(isServerQueryResult(withoutCount)).toBe(false)
+  })
+
+  it('rejects coverage fields of the wrong shape', () => {
+    expect(isServerQueryResult({ ...result, reportedKeys: '1.1.1.1:8303' })).toBe(false)
+    expect(isServerQueryResult({ ...result, reportedKeys: [1, 2] })).toBe(false)
+    expect(isServerQueryResult({ ...result, reportedCount: '1' })).toBe(false)
+    // 负数计数说明缓存已被写坏。
+    expect(isServerQueryResult({ ...result, reportedCount: -1 })).toBe(false)
+    expect(isServerQueryResult({ ...result, reportedCount: Number.NaN })).toBe(false)
+    expect(isServerQueryResult({ ...result, reportedCount: Number.POSITIVE_INFINITY })).toBe(false)
+  })
+
+  it('accepts an empty reportedKeys array with a zero count', () => {
+    // 「本帧完全没有可信的 clients」是合法状态，不能当成结构损坏。
+    expect(isServerQueryResult({ ...result, reportedKeys: [], reportedCount: 0 })).toBe(true)
   })
 })
 
@@ -177,7 +207,9 @@ describe('isPresenceSnapshot', () => {
     self: null,
     selfServer: null,
     updatedAt: '2026-10-08T00:00:00.000Z',
-    source: 'official'
+    source: 'official',
+    // complete 已收紧为必填 boolean，夹具必须带上。
+    complete: true
   }
 
   it('accepts a well-formed snapshot', () => {
@@ -191,6 +223,57 @@ describe('isPresenceSnapshot', () => {
         watched: [{ ...snapshot.watched[0], state: 'maybe' }]
       })
     ).toBe(false)
+  })
+
+  it('rejects a snapshot without the complete flag', () => {
+    // 收紧后的预期：曾经允许缺省（由 normalizePresenceSnapshot 兜底成 true），
+    // 但 true 的含义是「可以据此判离线」——旧缓存里的 offline 正是在 complete
+    // 恒真时写下的，兜底成 true 等于让假离线从缓存里复活。缓存可重建，直接丢弃。
+    const { complete: _complete, ...legacy } = snapshot
+    expect(isPresenceSnapshot(legacy)).toBe(false)
+  })
+
+  it('rejects a non-boolean complete flag', () => {
+    expect(isPresenceSnapshot({ ...snapshot, complete: 'true' })).toBe(false)
+    expect(isPresenceSnapshot({ ...snapshot, complete: 1 })).toBe(false)
+    expect(isPresenceSnapshot({ ...snapshot, complete: null })).toBe(false)
+  })
+
+  it('accepts complete = false (a sharded snapshot is a valid shape)', () => {
+    // complete=false 是合法载荷，只是不能据此判离线——形状本身没问题。
+    expect(isPresenceSnapshot({ ...snapshot, complete: false })).toBe(true)
+  })
+
+  describe('readCache 集成：旧快照被丢弃而不是被兜底', () => {
+    const STORAGE_KEY = 'ddnetx:web-cache:presence'
+
+    beforeEach(() => {
+      window.localStorage.clear()
+    })
+
+    it('returns null for a legacy snapshot without complete, without throwing', () => {
+      const { complete: _complete, ...legacy } = snapshot
+      window.localStorage.setItem(
+        STORAGE_KEY,
+        JSON.stringify({ version: CACHE_SCHEMA_VERSION, value: legacy, savedAt: Date.now() })
+      )
+
+      // 关键：不抛异常，且返回 null（丢弃），不是「兜底成 complete=true 后返回对象」。
+      expect(() => readCache('presence', isPresenceSnapshot)).not.toThrow()
+      expect(readCache('presence', isPresenceSnapshot)).toBeNull()
+      // 被拒绝的条目已被清除，不会每次启动重复校验。
+      expect(window.localStorage.getItem(STORAGE_KEY)).toBeNull()
+    })
+
+    it('still returns a snapshot that carries complete', () => {
+      window.localStorage.setItem(
+        STORAGE_KEY,
+        JSON.stringify({ version: CACHE_SCHEMA_VERSION, value: snapshot, savedAt: Date.now() })
+      )
+      const cached = readCache('presence', isPresenceSnapshot)
+      expect(cached).not.toBeNull()
+      expect(cached?.complete).toBe(true)
+    })
   })
 })
 

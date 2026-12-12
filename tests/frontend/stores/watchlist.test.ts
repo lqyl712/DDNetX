@@ -3,6 +3,7 @@ import type {
   BootstrapData,
   DdnetxApi,
   Result,
+  ServerQueryResult,
   UpdateState,
   WatchPlayer
 } from '@shared/contracts'
@@ -148,9 +149,18 @@ function createApi(): DdnetxApi {
       }))
     },
     data: {
-      getServers: vi.fn(async (): Promise<Result<{ servers: []; total: number; updatedAt: string; source: 'cache', complete: true }>> => ({
+      getServers: vi.fn(async (): Promise<Result<ServerQueryResult>> => ({
         ok: true,
-        data: { servers: [], total: 0, updatedAt: new Date().toISOString(), source: 'cache', complete: true }
+        data: {
+          servers: [],
+          total: 0,
+          updatedAt: new Date().toISOString(),
+          source: 'cache',
+          complete: true,
+          // 空列表场景：本帧没有任何可信的 clients，与 servers: [] 的语义一致。
+          reportedKeys: [],
+          reportedCount: 0
+        }
       })),
       searchPlayers: vi.fn(async () => ok({ player: null, top10: [], source: 'cache' as const })),
       getPlayer: vi.fn(async () => {

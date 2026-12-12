@@ -74,9 +74,20 @@ async function main() {
     process.exit(1)
   }
 
+  // 只收**当前版本**的产物。
+  //
+  // 为什么不收全部：release/ 目录在本地会累积历史产物（1.1.0 的包没删，1.2.1 的包又进来），
+  // 而 GitHub Release 步骤用的是 fail_on_unmatched_files: true —— 清单里混进旧版本
+  // 文件名，就与 upload-artifact 实际产出的文件对不上，工作流会直接红。
+  // 按版本过滤后，清单与本次构建产物严格一一对应。
+  const versionTag = `-${version}-`
   const assets = []
   for (const name of entries) {
     if (!/\.(exe|zip|7z|blockmap)$/i.test(name)) {
+      continue
+    }
+    if (!name.includes(versionTag)) {
+      console.log(`[release] 跳过非当前版本产物：${name}`)
       continue
     }
     const fullPath = path.join(targetDir, name)

@@ -84,13 +84,18 @@ function serverResult(name: string, updatedAt: string): ServerQueryResult {
         version: '',
         passworded: false,
         requiresLogin: false,
-        clients: []
+        clients: [],
+        // 契约必填：本帧数据源是否返回了 clients 数组（与覆盖度语义相关，本用例不关心）。
+        clientsReported: true
       }
     ],
     total: 1,
     updatedAt,
     source: 'official',
-    complete: true
+    complete: true,
+    // 契约必填：本帧 clients 可信的服务器键 / 数量。本用例只测请求时序，补足形状即可。
+    reportedKeys: [`${name}:8303`],
+    reportedCount: 1
   }
 }
 

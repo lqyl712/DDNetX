@@ -287,7 +287,12 @@ describe('presence 改名监控', () => {
     await service.refresh()
     const snapshot = await service.refresh()
 
-    expect(history.record).toHaveBeenCalledTimes(1)
+    // 2 条：① 首轮观测到 Alice 在线 → 会话新开 → online（好友动态要有内容，且带 map）；
+    //       ② 第二轮识别改名 → rename。
+    expect(history.record).toHaveBeenCalledTimes(2)
+    expect(history.record).toHaveBeenCalledWith(
+      expect.objectContaining({ type: 'online', playerName: 'Alice', map: 'Linear' })
+    )
     expect(history.record).toHaveBeenCalledWith(
       expect.objectContaining({
         type: 'rename',
@@ -401,7 +406,11 @@ describe('presence 改名监控', () => {
     await service.refresh()
     const snapshot = await service.refresh()
 
-    expect(history.record).toHaveBeenCalledTimes(2)
+    // 3 条：① 会话新开的 online；② 改名 rename；③ 换服 server-change。
+    expect(history.record).toHaveBeenCalledTimes(3)
+    expect(history.record).toHaveBeenCalledWith(
+      expect.objectContaining({ type: 'online', map: 'Linear' })
+    )
     expect(history.record).toHaveBeenCalledWith(
       expect.objectContaining({ type: 'rename', payload: { from: 'Alice', to: 'Bob' } })
     )
@@ -484,7 +493,8 @@ function server(address: string, clients: ServerInfo['clients']): ServerInfo {
     passworded: false,
     requiresLogin: false,
     playerCount: clients.length,
-    clients
+    clients,
+    clientsReported: true
   }
 }
 
@@ -596,13 +606,21 @@ describe('presence 三态：分片快照缺失判 unknown', () => {
       [server('server-a', [client('Alice', 'AAA')])],
       []
     ]
-    const getServers = vi.fn(async () => ({
-      servers: rounds.shift() ?? [],
-      total: 1,
-      updatedAt: new Date().toISOString(),
-      source: 'official' as const,
-      complete: true
-    }))
+    // server-a 必须每一轮都出现在 reportedKeys 里：本用例断言的是
+    // 「那台服这一帧确实被看过了，人不在上面」→ offline，
+    // 而不是「根本没看那台服」→ unknown（那是 presence-coverage.test.ts 的领域）。
+    const getServers = vi.fn(async () => {
+      const servers = rounds.shift() ?? []
+      return {
+        servers,
+        total: servers.length,
+        updatedAt: new Date().toISOString(),
+        source: 'official' as const,
+        complete: true,
+        reportedKeys: ['server-a'],
+        reportedCount: 1
+      }
+    })
     const history = { record: vi.fn() }
     const service = new PresenceService(
       { getServers } as never,
@@ -619,10 +637,15 @@ describe('presence 三态：分片快照缺失判 unknown', () => {
       } as never
     )
 
-    // presenceRefreshSeconds = 5 → missThresholdFor(5000) = 3，需连续三次缺失。
+    // presenceRefreshSeconds = 5 → missThresholdFor(5000) = 36（窗口 180s，180000/5000=36）。
+    // 按实际阈值循环，不写死轮数：前 threshold-1 轮仍 online，第 threshold 轮判 offline。
+    const threshold = missThresholdFor(5000)
+    expect(threshold).toBe(36)
     await service.refresh()
-    await service.refresh()
-    await service.refresh()
+    for (let round = 0; round < threshold - 1; round += 1) {
+      const midway = await service.refresh()
+      expect(midway.watched[0].state).toBe('online')
+    }
     const snapshot = await service.refresh()
 
     expect(history.record).toHaveBeenCalledWith(expect.objectContaining({ type: 'offline' }))
@@ -632,10 +655,24 @@ describe('presence 三态：分片快照缺失判 unknown', () => {
 })
 
 describe('presence 自适应离线阈值', () => {
-  it('按刷新间隔计算去抖阈值', () => {
-    expect(missThresholdFor(5000)).toBe(3)
-    expect(missThresholdFor(30000)).toBe(2)
-    expect(missThresholdFor(3000)).toBe(5)
+  /**
+   * 去抖窗口在 2026-12-11 从 15s 上调到 180s（见 presence-core.ts 的注释）：
+   * 实测上游空窗 P90 = 116 秒、最长 164 秒，15s 窗口比它短约 8 倍，
+   * 是假离线最直接的可量化成因。180s 覆盖最长空窗并留余量。
+   *
+   * 因此这里所有期望值都按 180_000 / intervalMs 重新推导，
+   * 不是「放宽断言」—— 下限（DEFAULT_MISS_THRESHOLD = 2）与取整规则都没变。
+   */
+  it('按刷新间隔计算去抖阈值（窗口 180s）', () => {
+    // 180000 / 5000 = 36
+    expect(missThresholdFor(5000)).toBe(36)
+    // 180000 / 30000 = 6
+    expect(missThresholdFor(30000)).toBe(6)
+    // 180000 / 3000 = 60
+    expect(missThresholdFor(3000)).toBe(60)
+    // 180000 / 180000 = 1 → 夹到下限 2
+    expect(missThresholdFor(180000)).toBe(2)
+    // 非法输入一律回退默认值
     expect(missThresholdFor(0)).toBe(2)
     expect(missThresholdFor(Number.NaN)).toBe(2)
   })
