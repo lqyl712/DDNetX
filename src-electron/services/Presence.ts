@@ -166,6 +166,18 @@ export class PresenceService {
   }
 
   /**
+   * 同步读取**当前已有**的快照；没有就返回 null，**绝不触发刷新**。
+   *
+   * 与 `snapshot()` 的区别：后者在无快照时会 await 一次完整 refresh（网络 + DB），
+   * 那是异步、昂贵、且有副作用的。托盘菜单这类高频同步渲染路径不能用它 ——
+   * 每打开一次右键菜单就发一轮 servers.json 请求是不可接受的。
+   * 返回 null 时调用方应跳过对应 UI，而不是显示 0（0 会被误读成「一个好友都不在线」）。
+   */
+  cachedSnapshot(): PresenceSnapshot | null {
+    return this.currentSnapshot
+  }
+
+  /**
    * 刷新在线状态。
    *
    * `force` 只应在用户手动点刷新时传 true；后台定时器一律 false，

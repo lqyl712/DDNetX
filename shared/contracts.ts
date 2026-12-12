@@ -795,6 +795,14 @@ export interface DdnetxApi {
   }
   data: {
     getServers: (query?: ServerQuery) => Promise<Result<ServerQueryResult>>
+    /**
+     * 按地址（host:port）查单台服务器；找不到返回 null。
+     *
+     * **不发起新的网络请求**：复用 getServers 的缓存，查不到就是查不到。
+     * 缓存尚未就绪（应用刚启动、还没拉过列表）时也返回 null，不抛错 ——
+     * 调用方（服务器详情页）据此显示「暂无该服务器信息」而不是崩溃。
+     */
+    getServer: (address: string) => Promise<Result<ServerInfo | null>>
     searchPlayers: (query: string) => Promise<Result<PlayerSearchResult>>
     getPlayer: (name: string, force?: boolean) => Promise<Result<PlayerDetail>>
     getMaps: (query?: MapQuery) => Promise<Result<MapQueryResult>>
@@ -880,6 +888,7 @@ export const IPC = {
   watchlistImportConfig: 'watchlist:import-config',
   watchlistSnapshotConfig: 'watchlist:snapshot-config',
   dataGetServers: 'data:get-servers',
+  dataGetServer: 'data:get-server',
   dataSearchPlayers: 'data:search-players',
   dataGetPlayer: 'data:get-player',
   dataGetMaps: 'data:get-maps',

@@ -129,6 +129,62 @@ export class DdnetApiService {
     }
   }
 
+  /**
+   * 按地址查单台服务器；找不到或缓存未就绪都返回 null。
+   *
+   * 设计约束（重要）：**绝不发起网络请求**。
+   * 服务器详情页是从好友列表点进来的，用户此刻关心的是「这个人所在的服」；
+   * 为了一个详情页再拉一次 1433 台的 servers.json 是荒唐的流量浪费。
+   * 因此这里只读既有缓存，查不到就让调用方显示「暂无该服务器信息」。
+   *
+   * 为什么不复用 getServers()：它会在缓存缺失时真的去请求（还带 20s 超时）。
+   * 详情页不应因为「刚启动还没拉过列表」而卡住或触发一次全量拉取。
+   *
+   * 地址比较用 toServerKeyOf 规范化：好友匹配拿到的 serverAddress 来自
+   * servers.json 的 addresses[0]（已剥掉 tw-0.6+udp:// 前缀），但大小写、
+   * 端口前导零、甚至用户手输的地址都可能不同，逐字比较会漏匹配。
+   */
+  async getServer(address: string): Promise<ServerInfo | null> {
+    const target = toServerKeyOf(address)
+    if (!target) {
+      return null
+    }
+
+    // presence 与服务器页共用同一个底层数据，但缓存键不同（见 getServers 的 ttlMs 注释）。
+    // 两个键都查一遍：presence 键更新更频繁（默认 5s），服务器页键更完整。
+    for (const cacheKey of ['servers', 'servers:presence']) {
+      const cached = this.readServersFromCache(cacheKey)
+      if (!cached) {
+        continue
+      }
+      const found = cached.find((server) => toServerKeyOf(server.address) === target)
+      if (found) {
+        return found
+      }
+    }
+    return null
+  }
+
+  /**
+   * 从缓存行里解出服务器列表；缓存缺失、损坏、结构不符都返回 null。
+   *
+   * 全部包在 try/catch 里：详情页查询不能因为一条坏缓存把整页打崩。
+   */
+  private readServersFromCache(cacheKey: string): ServerInfo[] | null {
+    try {
+      const row = this.http.readCache(cacheKey)
+      if (!row) {
+        return null
+      }
+      const parsed: unknown = JSON.parse(row.body)
+      const records = extractServerRecords(parsed)
+      return records.map(mapServer)
+    } catch (error) {
+      this.logger.warn('读取服务器缓存失败（详情页将显示为空）', { cacheKey }, error)
+      return null
+    }
+  }
+
   async searchPlayers(query: string): Promise<PlayerSearchResult> {
     const normalized = normalizeSearchQuery(query)
     if (!normalized) {

@@ -10,13 +10,13 @@
     "teeworlds",
     "electron"
   ],
-  "homepage": "https://github.com/ddnetx/DDNetX",
+  "homepage": "https://github.com/lqyl712/DDNetX",
   "repository": {
     "type": "git",
-    "url": "https://github.com/ddnetx/DDNetX.git"
+    "url": "https://github.com/lqyl712/DDNetX.git"
   },
   "bugs": {
-    "url": "https://github.com/ddnetx/DDNetX/issues"
+    "url": "https://github.com/lqyl712/DDNetX/issues"
   },
   "license": "MIT",
   "author": "DDNetX Team",

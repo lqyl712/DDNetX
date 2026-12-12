@@ -5,8 +5,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { UpdateState } from '@shared/contracts'
 import { AppPaths } from '../../src-electron/services/Paths'
 import {
+  UPDATE_REPO,
   UpdateService,
   compareVersions,
+  describeCertificateError,
   detectInstallKind,
   parseAssetDigest,
   selectAsset,
@@ -153,12 +155,98 @@ describe('UpdateService', () => {
     expect(state.error).toContain('ECONNREFUSED')
   })
 
-  it('404 时给出可读错误', async () => {
+  /**
+   * 404 的两种成因（仓库坐标错 / 真没发 Release）GitHub **都返回 404**，
+   * 无法区分。所以文案必须同时覆盖两种可能，并保留状态码与 URL 便于排障；
+   * 不能只写「仓库或 Release 尚不可用」这种让用户无从判断的模糊话。
+   */
+  it('404 时给出可读错误，且同时说明两种成因并保留状态码与 URL', async () => {
     const fetchImpl = vi.fn(async () => jsonResponse({}, 404)) as unknown as typeof fetch
     const service = createService(fetchImpl)
     const state = await service.check()
     expect(state.status).toBe('error')
     expect(state.error).toContain('未找到发布版本')
+    // 两种成因都要出现：仓库不可达 / 尚未发布。
+    expect(state.error).toContain('仓库不可达')
+    expect(state.error).toContain('尚未发布')
+    // 保留原始状态码与实际请求的 URL —— 这是排障时唯一有用的定位信息。
+    expect(state.error).toContain('404')
+    expect(state.error).toContain('api.github.com')
+  })
+
+  /**
+   * 仓库坐标回归：曾经写死成不存在的 `ddnetx/DDNetX`，
+   * 导致 GitHub 对**所有**用户永久返回 404，更新检查彻底失效。
+   * 这条用例把真实坐标钉死，防止再次改错。
+   */
+  /**
+   * TLS 证书拦截的回归（2026-12-12 真实环境实测）。
+   *
+   * 现象：同一进程里 ddnet.org 正常、api.github.com 报
+   * `unable to verify the first certificate`（企业代理装自签 CA）。
+   * 用户只看到一句 Node 原始错误，完全不知道该怎么办。
+   *
+   * 修法两层：① 默认改用 net.fetch（走系统证书存储，已实测 HTTP 200）；
+   *            ② 仍然失败时给出可操作的文案 + 发布页链接。
+   * **绝不提供「忽略证书校验」开关**——那是安全漏洞。
+   */
+  it('证书链验证失败时给出可操作说明并附发布页链接', async () => {
+    const fetchImpl = vi.fn(async () => {
+      const error = new Error('fetch failed')
+      ;(error as { cause?: unknown }).cause = Object.assign(
+        new Error('unable to verify the first certificate'),
+        { code: 'UNABLE_TO_VERIFY_LEAF_SIGNATURE' }
+      )
+      throw error
+    }) as unknown as typeof fetch
+    const service = createService(fetchImpl)
+    const state = await service.check()
+
+    expect(state.status).toBe('error')
+    expect(state.error).toContain('无法验证 GitHub 的 TLS 证书')
+    expect(state.error).toContain('代理')
+    // 必须给出可执行的绕行方案：用浏览器打开 Release 页面。
+    expect(state.error).toContain('https://github.com/lqyl712/DDNetX/releases')
+    // 绝不能出现「忽略证书」这类危险建议。
+    expect(state.error).not.toContain('忽略证书')
+    expect(state.error).not.toContain('NODE_TLS_REJECT_UNAUTHORIZED')
+  })
+
+  it('自签证书链（SELF_SIGNED_CERT_IN_CHAIN）同样被识别', () => {
+    const error = Object.assign(new Error('fetch failed'), {
+      cause: Object.assign(new Error('self signed certificate in certificate chain'), {
+        code: 'SELF_SIGNED_CERT_IN_CHAIN'
+      })
+    })
+    const message = describeCertificateError(error)
+    expect(message).toContain('无法验证 GitHub 的 TLS 证书')
+    expect(message).toContain('https://github.com/lqyl712/DDNetX/releases')
+  })
+
+  it('非证书错误不被误判（普通网络错误原样返回）', () => {
+    const error = Object.assign(new Error('ECONNREFUSED'), { code: 'ECONNREFUSED' })
+    expect(describeCertificateError(error)).toBeNull()
+  })
+
+  it('证书错误识别不看顶层 code 也能命中（错误信息里含 certificate）', () => {
+    const error = new Error('unable to verify the first certificate')
+    expect(describeCertificateError(error)).toContain('无法验证 GitHub 的 TLS 证书')
+  })
+
+  it('UPDATE_REPO 指向真实仓库 lqyl712/DDNetX', () => {
+    expect(UPDATE_REPO.owner).toBe('lqyl712')
+    expect(UPDATE_REPO.repo).toBe('DDNetX')
+  })
+
+  it('请求 URL 由 UPDATE_REPO 拼出，不硬编码组织名', async () => {
+    const fetchImpl = vi.fn(async () => jsonResponse(releaseFixture)) as unknown as typeof fetch
+    const service = createService(fetchImpl)
+    await service.check()
+    const requestedUrl = String((fetchImpl as unknown as { mock: { calls: unknown[][] } }).mock.calls[0][0])
+    expect(requestedUrl).toBe(
+      `https://api.github.com/repos/${UPDATE_REPO.owner}/${UPDATE_REPO.repo}/releases/latest`
+    )
+    expect(requestedUrl).toContain('lqyl712')
   })
 
   it('skip 记录跳过版本并在状态中体现', async () => {

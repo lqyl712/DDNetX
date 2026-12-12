@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto'
+import { net } from 'electron'
 import { createWriteStream, existsSync, promises as fs } from 'node:fs'
 import path from 'node:path'
 import { Readable } from 'node:stream'
@@ -15,10 +16,18 @@ import { atomicWriteFile, readTextIfExists } from '../utils/files'
 import { launchInstaller } from './UpdateInstaller'
 import type { AppPaths } from './Paths'
 
-/** GitHub 仓库坐标：与 package.json 的 homepage/repository 保持一致。 */
-export const UPDATE_REPO = { owner: 'ddnetx', repo: 'DDNetX' } as const
+/**
+ * GitHub 仓库坐标：与 package.json 的 homepage/repository 保持一致。
+ *
+ * 曾经写死成 `ddnetx/DDNetX`（一个并不存在的组织），导致 GitHub API 一律 404，
+ * 更新检查对所有用户永久失效，界面上只显示「未找到发布版本」。
+ * 真实仓库是 `lqyl712/DDNetX` —— 改这个常量时必须同步 package.json 的三处 URL。
+ */
+export const UPDATE_REPO = { owner: 'lqyl712', repo: 'DDNetX' } as const
 
 const RELEASE_API = `https://api.github.com/repos/${UPDATE_REPO.owner}/${UPDATE_REPO.repo}/releases/latest`
+/** 人类可访问的发布页；证书被拦截时引导用户用浏览器打开。 */
+export const RELEASE_PAGE_URL = `https://github.com/${UPDATE_REPO.owner}/${UPDATE_REPO.repo}/releases`
 function buildUpdaterUserAgent(version: string): string {
   return `DDNetX-Updater/${version}`
 }
@@ -47,7 +56,7 @@ export interface GitHubRelease {
 
 export interface UpdateServiceOptions {
   paths: AppPaths
-  fetchImpl?: typeof fetch
+  fetchImpl?: (input: string | URL | Request, init?: RequestInit) => Promise<Response>
   /** 覆盖 GitHub API 地址，仅测试使用。 */
   releaseApiUrl?: string
   /** 覆盖便携模式判定结果，仅测试使用。 */
@@ -145,7 +154,15 @@ interface UpdatePatch {
 
 export class UpdateService {
   private readonly logger = new Logger('UpdateService')
-  private readonly fetchImpl: typeof fetch
+  /**
+   * 实际用于发请求的实现。
+   *
+   * 类型放宽成「接受 string | URL | Request」而不是 `typeof fetch`：
+   * `net.fetch` 的入参签名是 `string | Request`（不含 URL），与 DOM 的
+   * `fetch` 不完全一致，直接用 `typeof fetch` 会编译失败。
+   * 本类实际只传字符串 URL，所以放宽后行为不受影响。
+   */
+  private readonly fetchImpl: (input: string | URL | Request, init?: RequestInit) => Promise<Response>
   private readonly installKind: UpdateInstallKind
   private readonly releaseApiUrl: string
   private readonly installerPath: string
@@ -166,7 +183,22 @@ export class UpdateService {
   private executablePath: string
 
   constructor(private readonly options: UpdateServiceOptions) {
-    this.fetchImpl = options.fetchImpl ?? fetch
+    // ── 为什么默认用 net.fetch 而不是全局 fetch ────────────────────────
+    //
+    // 全局 fetch 走 Node 的 undici，**用 Node 自带的 CA 包**校验 TLS。
+    // 处在企业代理 / 防火墙做 TLS 拦截的网络里（系统装了自签根证书）时，
+    // ddnet.org 可能正常而 GitHub 直接失败，实测报错：
+    //   unable to verify the first certificate
+    // 于是「更新检查」——用户唯一的升级通道——在这类环境下必然坏掉。
+    //
+    // `net.fetch` 走 Chromium 的网络栈，使用**操作系统的证书存储**，
+    // 能正确处理系统级 CA，并自动复用系统代理设置。这是 Electron 官方
+    // 对主进程访问网络的推荐做法。
+    //
+    // 绝不提供「忽略证书校验」的开关：那会把一次网络故障换成一次远程代码执行风险。
+    this.fetchImpl =
+      options.fetchImpl ??
+      ((input, init) => net.fetch(typeof input === 'string' ? input : input.toString(), init))
     this.installKind = detectInstallKind(options.portable)
     this.releaseApiUrl = options.releaseApiUrl ?? RELEASE_API
     this.installerPath = path.join(options.paths.getUpdatesDir(), 'installer.exe')
@@ -422,7 +454,15 @@ export class UpdateService {
         signal: controller.signal
       })
       if (response.status === 404) {
-        throw new AppException('RELEASE_NOT_FOUND', '未找到发布版本（仓库或 Release 尚不可用）', false)
+        // GitHub 对「仓库不存在」与「仓库存在但没有 Release」**都返回 404**，
+        // 响应体里也没有可依赖的区分字段（未认证时更少）。所以这里不假装能区分，
+        // 只把两种可能都写进文案，并保留原始状态码便于排障。
+        // 真正的定位手段是核对 UPDATE_REPO 与 package.json 的 repository.url 是否一致。
+        throw new AppException(
+          'RELEASE_NOT_FOUND',
+          `未找到发布版本（仓库不可达或尚未发布 Release）：HTTP 404 ${this.releaseApiUrl}`,
+          false
+        )
       }
       if (!response.ok) {
         throw new AppException('HTTP_ERROR', `HTTP ${response.status}`, response.status >= 500)
@@ -461,6 +501,10 @@ export class UpdateService {
       if (error.name === 'AbortError') {
         return '请求超时，请检查网络后重试'
       }
+      const certificateError = describeCertificateError(error)
+      if (certificateError) {
+        return certificateError
+      }
       return error.message
     }
     return String(error)
@@ -488,4 +532,50 @@ export class UpdateService {
       this.logger.warn('写入更新状态缓存失败', error)
     })
   }
+}
+/**
+ * 判断一个错误是否是「TLS 证书链验证失败」，并给出可操作的说明。
+ *
+ * 为什么需要单独识别：这类失败在 UI 上原本只会显示 Node 的原始错误串
+ * `unable to verify the first certificate` / `UNABLE_TO_VERIFY_LEAF_SIGNATURE`，
+ * 用户完全无从判断这是「网络坏了」还是「公司代理在拦 HTTPS」，
+ * 也不知道该怎么做。实际上这条链路失败时**浏览器往往是好的**，
+ * 所以给出的建议是「去 Release 页面用浏览器下载」——那是绕开代理的可行路径。
+ *
+ * 绝不提供「忽略证书校验」：那会把一次网络故障换成一次远程代码执行风险。
+ */
+export function describeCertificateError(error: Error): string | null {
+  const code = (error as NodeJS.ErrnoException & { cause?: unknown }).code
+  // fetch 的底层错误常被包在 cause 里，逐层找 code / message。
+  const cause = (error as { cause?: unknown }).cause
+  const causeCode =
+    cause && typeof cause === 'object' && 'code' in cause
+      ? String((cause as { code?: unknown }).code ?? '')
+      : ''
+  const causeMessage =
+    cause && typeof cause === 'object' && 'message' in cause
+      ? String((cause as { message?: unknown }).message ?? '')
+      : ''
+
+  const haystack = [code, error.message, causeCode, causeMessage]
+    .filter((entry): entry is string => typeof entry === 'string' && entry.length > 0)
+    .join(' ')
+    .toLowerCase()
+
+  const isCertificateFailure =
+    haystack.includes('certificate') ||
+    haystack.includes('unable_to_verify_leaf_signature') ||
+    haystack.includes('self_signed_cert_in_chain') ||
+    haystack.includes('unable_to_get_issuer_cert') ||
+    haystack.includes('cert_')
+
+  if (!isCertificateFailure) {
+    return null
+  }
+
+  return [
+    '无法验证 GitHub 的 TLS 证书，可能是公司代理或防火墙拦截了 HTTPS。',
+    '可以先用浏览器打开发布页面手动下载安装包：',
+    RELEASE_PAGE_URL
+  ].join('')
 }

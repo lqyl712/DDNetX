@@ -44,7 +44,14 @@
           >
             <div class="flex min-w-0 items-center gap-2">
               <span class="h-1.5 w-1.5 shrink-0 rounded-full bg-[var(--success)] shadow-[0_0_5px_var(--success-glow)]" />
-              <span class="min-w-0 flex-1 truncate text-[12px] font-medium text-[var(--text-primary)]">
+              <RouterLink
+                v-if="group.address"
+                :to="`/servers/${encodeURIComponent(group.address)}`"
+                class="min-w-0 flex-1 truncate text-[12px] font-medium text-[var(--text-primary)] hover:text-[var(--accent-strong)]"
+              >
+                {{ group.serverName }}
+              </RouterLink>
+              <span v-else class="min-w-0 flex-1 truncate text-[12px] font-medium text-[var(--text-primary)]">
                 {{ group.serverName }}
               </span>
               <span class="shrink-0 text-[10px] text-[var(--text-muted)]">{{ group.players.length }}</span>
@@ -111,6 +118,8 @@ const serverGroups = computed(() => {
   const groups = new Map<string, {
     key: string
     serverName: string
+    /** 服务器地址（形如 tw-0.6+udp://1.2.3.4:8303），用于跳转服务器详情页。 */
+    address: string
     mapName: string
     players: Array<{ playerId: number; name: string; clan: string; skin: PresenceMatch['skin'] }>
   }>()
@@ -124,6 +133,7 @@ const serverGroups = computed(() => {
       const group = groups.get(key) ?? {
         key,
         serverName: match.serverName || match.serverAddress,
+        address: match.serverAddress,
         mapName: match.map ?? '',
         players: []
       }

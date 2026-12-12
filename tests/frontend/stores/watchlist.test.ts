@@ -162,6 +162,7 @@ function createApi(): DdnetxApi {
           reportedCount: 0
         }
       })),
+      getServer: vi.fn(async () => ok(null)),
       searchPlayers: vi.fn(async () => ok({ player: null, top10: [], source: 'cache' as const })),
       getPlayer: vi.fn(async () => {
         throw new Error('not used')

@@ -72,6 +72,13 @@ const router = createRouter({
       meta: { titleKey: 'maps.title', detail: true }
     },
     {
+      // address 形如 tw-0.6+udp://1.2.3.4:8303，必须 encodeURIComponent 后入链。
+      path: '/servers/:address',
+      name: 'server-detail',
+      component: () => import('@/pages/ServerDetailPage.vue'),
+      meta: { titleKey: 'serverDetail.title', detail: true }
+    },
+    {
       path: '/:pathMatch(.*)*',
       redirect: '/history'
     }

@@ -14,6 +14,7 @@ import path from 'node:path'
 import { Readable } from 'node:stream'
 import { pipeline } from 'node:stream/promises'
 import { app } from 'electron'
+import { FALLBACK_APP_VERSION, readAppVersion } from '../utils/appVersion'
 import { AppException } from '../utils/result'
 import { Logger } from '../utils/logger'
 import type { AppDatabase } from './Database'
@@ -42,15 +43,51 @@ export interface HttpRequestOptions {
   force?: boolean
 }
 
+/**
+ * 尽力读取应用版本；任何失败都返回兜底值，绝不抛错。
+ *
+ * 为什么不用 app.getVersion()：开发态它返回 Electron 版本（实测 40.10.6），
+ * 会把错误的客户端版本报给上游。见 utils/appVersion.ts。
+ * 这里再包一层 try/catch 是因为 `app` 本身在某些测试环境里是残缺的 mock。
+ */
+function safeCwd(): string | undefined {
+  try {
+    return process.cwd()
+  } catch {
+    return undefined
+  }
+}
+
+function safeAppVersion(): string {
+  try {
+    return readAppVersion(app.getAppPath(), safeCwd())
+  } catch {
+    return FALLBACK_APP_VERSION
+  }
+}
+
 export class HttpClient {
   private readonly logger = new Logger('HttpClient')
   readonly cache: CacheStore
 
+  /**
+   * User-Agent 里的应用版本号。
+   *
+   * **不能用 app.getVersion()**：开发态它返回的是 Electron 自己的版本
+   * （实测 40.10.6 而非 1.2.1），会把错误的客户端版本报给上游服务器。
+   * 见 utils/appVersion.ts 的完整说明。
+   */
+  private readonly appVersion: string
+
   constructor(
     database: AppDatabase,
-    private readonly fetchImpl: typeof fetch = fetch
+    private readonly fetchImpl: typeof fetch = fetch,
+    appVersion?: string
   ) {
     this.cache = new CacheStore(new PlayerCacheRepository(database))
+    // 惰性 + 兜底：app.getAppPath() 在测试环境的 electron mock 里可能不存在，
+    // 构造器绝不该因为「拿不到版本号」而抛错（版本号只影响 User-Agent）。
+    this.appVersion = appVersion ?? safeAppVersion()
   }
 
   async request<T>(options: HttpRequestOptions): Promise<FetchResponse<T>> {
@@ -276,7 +313,7 @@ export class HttpClient {
           // master 的 servers.json 原始 1.1 MB，gzip 后 186 KB（压缩比 5.9:1）。
           // HTTP 源本就支持压缩，只是此前没声明；undici 会自动解压，业务层拿到的仍是明文。
           'accept-encoding': 'gzip, deflate',
-          'User-Agent': `DDNetX/${app.getVersion()}`
+          'User-Agent': `DDNetX/${this.appVersion}`
         })
         if (options.etag) {
           headers.set('If-None-Match', options.etag)

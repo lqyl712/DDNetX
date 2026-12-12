@@ -136,7 +136,12 @@ describe('PlayerDetailPage', () => {
     expect(card.exists()).toBe(true)
     expect(card.text()).toContain('正在游戏')
     // 服务器名与地图名必须是两个独立元素（用户明确要求拆开）。
-    expect(wrapper.find('[data-testid="player-current-server"]').text()).toContain('DDNet GER')
+    // 服务器名现在是可点击链接，指向服务器详情页。
+    const serverLink = wrapper.find('[data-testid="player-current-server"]')
+    expect(serverLink.text()).toContain('DDNet GER')
+    expect(serverLink.attributes('href')).toBe(
+      `/servers/${encodeURIComponent('server:DDNet GER')}`
+    )
     const mapLink = wrapper.find('[data-testid="player-current-map"]')
     expect(mapLink.text()).toContain('Kobra')
     expect(mapLink.attributes('href')).toBe('/maps/Kobra')

@@ -3,9 +3,21 @@
     <section class="panel p-4">
       <h2 class="mb-3 text-[13px] font-semibold text-[var(--text-secondary)]">{{ t('settings.about') }}</h2>
       <dl class="grid grid-cols-1 gap-2 text-[11px] md:grid-cols-2">
-        <div class="flex gap-3">
-          <dt class="w-24 text-[var(--text-muted)]">{{ t('settings.version') }}</dt>
-          <dd>{{ app.bootstrapData?.version ?? '—' }}</dd>
+        <div class="flex min-w-0 gap-3">
+          <dt class="w-24 shrink-0 text-[var(--text-muted)]">{{ t('settings.version') }}</dt>
+          <dd class="flex min-w-0 items-center gap-2">
+            <span class="truncate">{{ app.bootstrapData?.version ?? '—' }}</span>
+            <button
+              v-if="updater.releaseUrl"
+              type="button"
+              class="inline-flex shrink-0 items-center gap-1 text-[10px] text-[var(--accent-strong)] hover:underline"
+              data-testid="about-release-page"
+              @click="openExternal(updater.releaseUrl)"
+            >
+              <ExternalLink :size="10" />
+              {{ t('updater.releasePage') }}
+            </button>
+          </dd>
         </div>
         <div class="flex gap-3">
           <dt class="w-24 text-[var(--text-muted)]">{{ t('status.platform') }}</dt>
@@ -21,7 +33,7 @@
         </div>
       </dl>
       <div class="mt-3 flex flex-wrap gap-2">
-        <button type="button" class="toolbar-button" @click="openExternal('https://github.com/ddnetx/DDNetX')">
+        <button type="button" class="toolbar-button" @click="openExternal('https://github.com/lqyl712/DDNetX')">
           <ExternalLink :size="13" />
           {{ t('settings.projectHome') }}
         </button>
@@ -67,9 +79,22 @@
         >{{ updater.notes }}</pre>
       </div>
 
-      <p v-if="updater.state.error" class="mb-3 text-[11px] text-[var(--danger)]">
-        {{ updater.state.error }}
-      </p>
+      <div
+        v-if="updater.state.error"
+        class="mb-3 flex flex-wrap items-center gap-2 rounded-md border border-[var(--danger-line)] bg-[var(--danger-soft)] px-2 py-1.5"
+      >
+        <span class="min-w-0 flex-1 text-[11px] leading-4 text-[var(--danger)]">{{ updater.state.error }}</span>
+        <button
+          type="button"
+          class="toolbar-button shrink-0"
+          :disabled="updater.busy || updater.checking"
+          data-testid="about-update-retry"
+          @click="onCheck"
+        >
+          <RefreshCw :size="12" :class="{ 'animate-spin': updater.checking }" />
+          {{ t('updater.retry') }}
+        </button>
+      </div>
 
       <div class="flex flex-wrap items-center gap-2">
         <button

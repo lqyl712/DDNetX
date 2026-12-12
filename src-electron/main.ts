@@ -4,6 +4,7 @@ import { app } from 'electron'
 import { registerIpcHandlers } from './ipc'
 import { AppContext } from './services/AppContext'
 import { parseDeepLink } from './services/WindowManager'
+import { readAppVersion } from './utils/appVersion'
 import { ensureAppDirectoryIntegrity } from './utils/integrity'
 import { Logger } from './utils/logger'
 import { dedupePaths } from './utils/uniquePaths'
@@ -121,7 +122,9 @@ function writeCrashLog(stage: string, error: unknown): void {
     '=== DDNetX 启动失败 ===',
     `时间: ${new Date().toISOString()}`,
     `阶段: ${stage}`,
-    `版本: ${safeInfo(() => app.getVersion())}`,
+    // 不用 app.getVersion()：开发态它返回的是 Electron 版本（实测 40.10.6），
+    // 崩溃日志里写一个错误的应用版本会直接误导排障。见 utils/appVersion.ts。
+    `版本: ${safeInfo(() => readAppVersion(app.getAppPath(), process.cwd()))}`,
     `Electron: ${process.versions.electron ?? '?'}`,
     `Node: ${process.versions.node ?? '?'}`,
     `平台: ${process.platform} ${process.arch}`,
@@ -254,10 +257,19 @@ if (!singleInstance) {
         ? path.resolve(process.env.DDNETX_USER_DATA)
         : app.getPath('userData')
 
+      // 版本号从 package.json 读，**不能用 app.getVersion()**：
+      // 开发态它返回 Electron 自己的版本（实测 40.10.6 而非 1.2.1），
+      // 会让 compareVersions 认为当前版本比线上还新，更新检查永远不提示。
+      //
+      // 注意 rootDir（= app.getAppPath()）**不一定**是仓库根：用
+      // `electron out/main/main.cjs` 启动时它是 out/main。所以 readAppVersion
+      // 会从 rootDir 与 cwd 两个起点各自向上找带 name='ddnetx' 的 package.json。
+      const version = readAppVersion(rootDir, process.cwd())
+
       context = await AppContext.create({
         rootDir,
         userDataPath,
-        version: app.getVersion(),
+        version,
         platform: process.platform,
         isPackaged: app.isPackaged,
         resourcesPath: process.resourcesPath

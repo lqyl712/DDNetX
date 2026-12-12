@@ -62,8 +62,16 @@
             <div class="mt-2 grid grid-cols-1 gap-2 text-[11px] md:grid-cols-3">
               <div class="min-w-0">
                 <div class="text-[10px] text-[var(--text-muted)]">{{ t('player.currentServer') }}</div>
-                <div class="mt-0.5 truncate text-[var(--text-primary)]" data-testid="player-current-server">
-                  {{ online.match.serverName || online.match.serverAddress || '—' }}
+                <RouterLink
+                  v-if="online.match.serverAddress"
+                  :to="`/servers/${encodeURIComponent(online.match.serverAddress)}`"
+                  class="mt-0.5 block truncate text-[var(--text-primary)] hover:text-[var(--accent-strong)]"
+                  data-testid="player-current-server"
+                >
+                  {{ online.match.serverName || online.match.serverAddress }}
+                </RouterLink>
+                <div v-else class="mt-0.5 truncate text-[var(--text-muted)]" data-testid="player-current-server">
+                  —
                 </div>
               </div>
               <div class="min-w-0">

@@ -29,6 +29,8 @@ const mapNameSchema = z.string().trim().min(1).max(128)
 const forceSchema = z.boolean().optional()
 const playerNamesSchema = z.array(z.string().trim().min(1).max(128)).max(50)
 const pathSchema = z.string().trim().min(1).max(1_024)
+/** 服务器地址（host:port）。长度上限与其它 schema 一致，避免超长输入进缓存查询。 */
+const serverAddressSchema = z.string().trim().min(1).max(256)
 const notificationSchema = z.object({
   title: z.string().trim().min(1).max(100),
   body: z.string().trim().min(1).max(500)
@@ -152,6 +154,9 @@ export function registerIpcHandlers(context: AppContext): void {
   handle(IPC.watchlistSnapshotConfig, () => context.watchlist.snapshotConfig())
 
   handle(IPC.dataGetServers, (query: unknown) => context.api.getServers(parseServerQuery(query)))
+  // 按地址查单台服务器：只读缓存，不发起网络请求（见 DdnetApi.getServer 的注释）。
+  // 找不到返回 null 而不是抛错 —— 详情页据此显示「暂无该服务器信息」。
+  handle(IPC.dataGetServer, (address: unknown) => context.api.getServer(serverAddressSchema.parse(address)))
   handle(IPC.dataSearchPlayers, (query: unknown) => context.api.searchPlayers(playerNameSchema.parse(query)))
   handle(IPC.dataGetPlayer, (name: unknown, force: unknown) =>
     context.api.getPlayer(playerNameSchema.parse(name), forceSchema.parse(force))

@@ -1,5 +1,6 @@
 import os from 'node:os'
 import path from 'node:path'
+import { resolveStaticRoot } from '../utils/staticRoot'
 
 export interface AppPathOptions {
   rootDir: string
@@ -10,6 +11,15 @@ export interface AppPathOptions {
   homePath?: string
   isPackaged?: boolean
   resourcesPath?: string
+}
+
+/** 读 process.cwd()；理论上不会抛，兜一层以防 imagesPath 在异常环境里崩掉。 */
+function safeCwd(): string | undefined {
+  try {
+    return process.cwd()
+  } catch {
+    return undefined
+  }
 }
 
 export class AppPaths {
@@ -133,9 +143,14 @@ export class AppPaths {
   }
 
   imagesPath(): string {
+    // 打包态：extraResources 把 images 放在 resources/images，这是关键路径，逻辑不变。
     if (this.isPackaged && this.resourcesPath) {
       return path.join(this.resourcesPath, 'images')
     }
-    return path.join(this.rootDir, 'images')
+    // 开发态：rootDir 来自 app.getAppPath()，而它**不一定是仓库根** ——
+    // 用 `electron out/main/main.cjs` 启动时 appPath 是 out/main，那里没有 images/。
+    // 因此这里向上找「包含 images 目录」的那一层。
+    // 找不到就原样返回，行为与改动前一致（不引入新的失败模式）。
+    return path.join(resolveStaticRoot(this.rootDir, safeCwd()), 'images')
   }
 }

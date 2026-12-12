@@ -155,11 +155,35 @@ export class AppContext {
     })
     context.presence.setSnapshotListener((snapshot) => {
       context.windowManager.send(IPC.eventPresenceChanged, snapshot)
+      // 在线好友数变了，托盘菜单的「在线好友 N」也要跟着变。
+      // updateTrayMenu 内部只读缓存、不做 IO，每帧调用可接受（默认 5s 一帧）。
+      context.windowManager.updateTrayMenu()
     })
     context.presence.setProgressListener((progress) => {
       context.windowManager.send(IPC.eventSyncProgress, progress)
     })
     context.presence.setPlayerIndexLookup((name) => context.playerIndex.hasName(name))
+    // 托盘菜单的「在线好友 N」：只读 presence 已经算好的缓存快照，
+    // 不做任何查询/网络请求（updateTrayMenu 是高频同步路径）。
+    // 快照还没产生时返回 null → 菜单项整项跳过，不显示 0（0 会被误读成「没人在线」）。
+    context.windowManager.setOnlineFriendsGetter(() => {
+      const snapshot = context.presence.cachedSnapshot()
+      if (!snapshot) {
+        return null
+      }
+      return snapshot.watched.filter((entry) => entry.state === 'online').length
+    })
+    // 托盘菜单的「检查更新」：与启动时的静默检查走同一个 updater，
+    // 但不依赖 8 秒延迟与 autoUpdateEnabled 开关 —— 这是用户显式动作。
+    //
+    // check() 内部已经把所有错误吞成 status='error' 并回调 listener，
+    // 这里再挂 catch 只是兜底（例如 listener 自身抛错），避免变成 unhandledRejection。
+    context.windowManager.setCheckUpdateHandler(() => {
+      void context.updater.check().catch((error: unknown) => {
+        context.windowManager.updateUpdateMenuItem(context.updater.getState())
+        void error
+      })
+    })
     setStage('updater.init')
     await context.updater.init()
     context.updater.setListener((state) => {

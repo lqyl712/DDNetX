@@ -62,6 +62,18 @@ export class WindowManager {
   private settings: AppSettings
   private startAtLoginListener: ((enabled: boolean) => void | Promise<void>) | null = null
   private updateState: UpdateState | null = null
+  /**
+   * 托盘菜单里的「在线好友 N」与「检查更新」回调。
+   *
+   * 都设计成**由 AppContext 注入的 getter / 回调**，而不是让 WindowManager
+   * 反向依赖 PresenceService / UpdateService：
+   *   - updateTrayMenu() 会被设置变更、更新状态变更等高频路径调用，
+   *     菜单里绝不能做「去查一遍在线状态」这种活；
+   *   - getter 读的是 PresenceService 已经算好的缓存快照，O(1) 且无 IO。
+   * 拿不到（未注入或还没第一帧快照）时对应菜单项直接跳过，不显示假数字。
+   */
+  private onlineFriendsGetter: (() => number | null) | null = null
+  private checkUpdateHandler: (() => void) | null = null
 
   constructor(
     private readonly paths: AppPaths,
@@ -77,6 +89,23 @@ export class WindowManager {
 
   setStartAtLoginListener(listener: ((enabled: boolean) => void | Promise<void>) | null): void {
     this.startAtLoginListener = listener
+  }
+
+  /**
+   * 注入「当前在线好友数」的读取函数（返回 null 表示暂时不知道）。
+   *
+   * 必须是**同步、廉价**的读缓存操作：updateTrayMenu() 可能在每次设置变更、
+   * 每次更新状态变更时被调用，不能在里面做异步查询。
+   */
+  setOnlineFriendsGetter(getter: (() => number | null) | null): void {
+    this.onlineFriendsGetter = getter
+    this.updateTrayMenu()
+  }
+
+  /** 注入「检查更新」动作（托盘菜单项点击时调用）。 */
+  setCheckUpdateHandler(handler: (() => void) | null): void {
+    this.checkUpdateHandler = handler
+    this.updateTrayMenu()
   }
 
   /** 同步更新状态到托盘菜单（有新版本时追加入口）。 */
@@ -156,17 +185,84 @@ export class WindowManager {
     return this.mainWindow
   }
 
+  /**
+   * 创建系统托盘图标。
+   *
+   * **为什么这里要这么啰嗦**：`nativeImage.createFromPath()` 对不存在的路径、
+   * 损坏的 PNG、不支持的格式**一律静默返回空图**，而 `new Tray(emptyImage)`
+   * 在 Windows 上**不报错、也不显示图标** —— 用户看到的现象就是「关闭后任务栏
+   * 没有托盘图标，应用好像消失了」。这是本项目真实踩过的坑，所以：
+   *   1. 主图标不存在或解码为空 → 记 error（带具体路径与存在性）并回退到 icon.png；
+   *   2. 回退也失败 → 用空图兜底（仍创建 Tray，保证 hide/quit 逻辑可用）并记 error；
+   *   3. 成功时记 info，便于排查「图标被 Windows 收进折叠区」这种非 bug 情况。
+   *
+   * 注意：必须在 app.whenReady() 之后调用（Electron 要求），调用点在 main.ts。
+   */
   createTray(): void {
     if (this.tray) {
       return
     }
 
-    const iconPath = this.paths.trayIconPath()
-    const icon = existsSync(iconPath) ? nativeImage.createFromPath(iconPath) : nativeImage.createEmpty()
+    const icon = this.resolveTrayIcon()
     this.tray = new Tray(icon)
     this.tray.setToolTip('DDNetX')
     this.tray.on('double-click', () => this.show())
     this.updateTrayMenu()
+    this.logger.info('系统托盘已创建', {
+      iconEmpty: icon.isEmpty(),
+      // 图标为空时 Windows 不会显示任何东西，把这一点写进日志避免误判为「没创建」。
+      note: icon.isEmpty() ? '图标为空，托盘不可见（见上方 error）' : '托盘图标正常'
+    })
+  }
+
+  /**
+   * 解析托盘图标：优先 tray-icon-32.png，失败回退 icon.png，再失败返回空图。
+   *
+   * 每一步都记录「路径 + 文件是否存在 + 解码后是否为空」，
+   * 因为 createFromPath 失败是静默的，不记录就完全无从排查。
+   */
+  private resolveTrayIcon(): Electron.NativeImage {
+    const primaryPath = this.paths.trayIconPath()
+    const primary = this.loadIcon(primaryPath)
+    if (primary) {
+      return primary
+    }
+
+    this.logger.error('托盘主图标不可用，回退到 icon.png', {
+      path: primaryPath,
+      exists: existsSync(primaryPath),
+      imagesDir: this.paths.imagesPath()
+    })
+
+    const fallbackPath = this.paths.iconPath()
+    const fallback = fallbackPath ? this.loadIcon(fallbackPath) : null
+    if (fallback) {
+      this.logger.warn('已使用回退图标创建托盘', { path: fallbackPath })
+      return fallback
+    }
+
+    this.logger.error('托盘图标全部不可用，将以空图标创建（任务栏不会显示托盘）', {
+      primaryPath,
+      primaryExists: existsSync(primaryPath),
+      fallbackPath: fallbackPath ?? null,
+      fallbackExists: fallbackPath ? existsSync(fallbackPath) : false,
+      imagesDir: this.paths.imagesPath()
+    })
+    return nativeImage.createEmpty()
+  }
+
+  /** 加载并校验一个图标文件；不存在或解码为空都返回 null（createFromPath 失败是静默的）。 */
+  private loadIcon(filePath: string): Electron.NativeImage | null {
+    if (!existsSync(filePath)) {
+      return null
+    }
+    try {
+      const image = nativeImage.createFromPath(filePath)
+      return image.isEmpty() ? null : image
+    } catch (error) {
+      this.logger.error('加载托盘图标抛出异常', { path: filePath }, error)
+      return null
+    }
   }
 
   updateTrayMenu(): void {
@@ -179,11 +275,27 @@ export class WindowManager {
       { label: '刷新数据', click: () => this.send(IPC.eventRefreshRequest, undefined) }
     ]
 
+    // 在线好友数：只读展示，不打开窗口也能看到关键信息。
+    // getter 读的是 presence 已算好的快照，这里不做任何查询；拿不到就整项跳过。
+    const onlineCount = this.readOnlineFriends()
+    if (onlineCount !== null) {
+      template.push({ label: `在线好友 ${onlineCount} 人`, enabled: false })
+    }
+
     const updateLabel = this.updateMenuLabel()
     if (updateLabel) {
       template.push({
         label: updateLabel,
         click: () => this.handleUpdateMenuClick()
+      })
+    }
+
+    // 「检查更新」独立于「发现新版本」：后者只在有更新时出现，
+    // 而用户需要一个随时可用的手动入口（尤其是上一次检查失败之后）。
+    if (this.checkUpdateHandler) {
+      template.push({
+        label: '检查更新',
+        click: () => this.triggerCheckUpdate()
       })
     }
 
@@ -201,6 +313,34 @@ export class WindowManager {
     )
 
     this.tray.setContextMenu(Menu.buildFromTemplate(template))
+  }
+
+  /** 读在线好友数；未注入或读取出错都返回 null（菜单项直接跳过，不显示假数字）。 */
+  private readOnlineFriends(): number | null {
+    if (!this.onlineFriendsGetter) {
+      return null
+    }
+    try {
+      const value = this.onlineFriendsGetter()
+      return typeof value === 'number' && Number.isFinite(value) && value >= 0 ? value : null
+    } catch (error) {
+      // 托盘菜单构建不能因为一个读数失败而整个崩掉（否则托盘右键无响应）。
+      this.logger.warn('读取在线好友数失败，托盘菜单跳过该项', error)
+      return null
+    }
+  }
+
+  /** 触发手动检查更新；异常只记日志，绝不冒泡到托盘点击回调。 */
+  private triggerCheckUpdate(): void {
+    const handler = this.checkUpdateHandler
+    if (!handler) {
+      return
+    }
+    try {
+      handler()
+    } catch (error) {
+      this.logger.error('托盘「检查更新」触发失败', error)
+    }
   }
 
   private updateMenuLabel(): string | null {

@@ -258,6 +258,26 @@ const messages = {
       all: '全部',
       count: '共 {total} 台 · 显示 {shown} 台'
     },
+    serverDetail: {
+      title: '服务器详情',
+      notFound: '未找到该服务器',
+      notFoundHint: '该服务器可能已下线，或不在当前数据源返回的列表里。',
+      backToList: '返回服务器列表',
+      copyAddress: '复制地址',
+      copied: '已复制',
+      copyFailed: '复制失败',
+      address: '地址',
+      players: '玩家',
+      ping: '延迟',
+      location: '地区',
+      map: '地图',
+      mode: '模式',
+      version: '版本',
+      clients: '当前玩家',
+      noClients: '暂无玩家',
+      join: '加入服务器',
+      loading: '正在加载服务器详情'
+    },
     maps: {
       title: '地图',
       search: '搜索地图或作者',
@@ -420,7 +440,9 @@ const messages = {
       stateDownloading: '下载中…',
       stateReady: '待安装',
       stateInstalling: '安装中…',
-      stateError: '检查失败'
+      stateError: '检查失败',
+      retry: '重试',
+      releasePage: '前往 Release 页面'
     },
     player: {
       title: '玩家详情',

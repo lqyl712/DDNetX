@@ -43,6 +43,7 @@ const api: DdnetxApi = {
   },
   data: {
     getServers: (query) => ipcRenderer.invoke(IPC.dataGetServers, query),
+    getServer: (address) => ipcRenderer.invoke(IPC.dataGetServer, address),
     searchPlayers: (query) => ipcRenderer.invoke(IPC.dataSearchPlayers, query),
     getPlayer: (name, force) => ipcRenderer.invoke(IPC.dataGetPlayer, name, force),
     getMaps: (query) => ipcRenderer.invoke(IPC.dataGetMaps, query),

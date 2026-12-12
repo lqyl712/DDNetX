@@ -16,6 +16,9 @@ describe('router', () => {
     expect(router.resolve('/settings').name).toBe('settings')
     expect(router.resolve('/players/Alice').name).toBe('player-detail')
     expect(router.resolve('/maps/Test').name).toBe('map-detail')
+    expect(router.resolve('/servers/tw-0.6%2Budp%3A%2F%2F1.2.3.4%3A8303').name).toBe(
+      'server-detail'
+    )
   })
 
   it('redirects the root path and unknown paths to the friends feed', () => {
