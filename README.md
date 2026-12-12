@@ -10,6 +10,8 @@
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.0-3178C6?logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
 [![Platform](https://img.shields.io/badge/Platform-Windows-0078D4?logo=windows&logoColor=white)]()
 
+</div>
+
 > 关注玩家在线状态、服务器、地图、排行、活动历史，并提供系统通知。
 
 [下载最新版本](../../releases) · [反馈问题](../../issues) · [查看文档](#)
