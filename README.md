@@ -20,6 +20,7 @@
   <img src="images/readmeimg1.png" width="48%" />
   <img src="images/readmeimg2.png" width="48%" />
 </div>
+
 ## ✨ 核心特性
 
 - 👥 **玩家关注**：自动读取 DDNet `settings_ddnet.cfg`，识别当前玩家与 `add_friend` 列表。支持独立关注列表与跟随配置模式，写回配置自动备份。
